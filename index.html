@@ -17,8 +17,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- QRCode.js for scannable customer loyalty passes -->
+    <!-- QRCode.js for generating customer loyalty passes -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <!-- jsQR for reliable cross-browser Android camera QR scanning -->
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 
     <style>
         body {
@@ -60,12 +63,12 @@
                         </svg>
                     </div>
                     <div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 flex-wrap">
                             <h1 id="header-shop-name" class="font-extrabold text-base sm:text-lg tracking-tight text-white">AquaShine Car Wash</h1>
-                            <span id="cloud-status-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                            <button onclick="manualSyncNow()" id="cloud-status-badge" title="Tap to sync across devices now" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition">
                                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                                <span id="cloud-status-text">Synced</span>
-                            </span>
+                                <span id="cloud-status-text">Syncing...</span>
+                            </button>
                         </div>
                         <p id="header-promo-subtitle" class="text-xs text-sky-400 font-medium">1 Pt = ₹1 Wash • Points valid 45 days • Reward Wash 9 AM–5 PM</p>
                     </div>
@@ -144,9 +147,14 @@
                 <!-- Signed-in bar -->
                 <div class="flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-xl px-3.5 py-2.5">
                     <span class="text-xs text-slate-400">Viewing your personal pass</span>
-                    <button onclick="lockCustomerPass()" class="text-xs font-semibold text-sky-400 hover:text-sky-300 underline">
-                        Switch / Sign Out
-                    </button>
+                    <div class="flex items-center gap-3">
+                        <button onclick="manualSyncNow()" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300">
+                            ↻ Refresh Balance
+                        </button>
+                        <button onclick="lockCustomerPass()" class="text-xs font-semibold text-sky-400 hover:text-sky-300 underline">
+                            Switch / Sign Out
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Digital Loyalty Card -->
@@ -242,7 +250,7 @@
                             <div id="customer-qrcode" class="bg-white p-2 rounded-xl shrink-0"></div>
                             <div class="space-y-1">
                                 <p class="text-xs font-bold uppercase tracking-wider text-sky-400">Scan at Counter</p>
-                                <p class="text-xs text-slate-300 leading-relaxed">Show this QR pass to earn points or redeem any wash up to your active points balance.</p>
+                                <p class="text-xs text-slate-300 leading-relaxed">Show this QR pass at the counter. Staff can scan it directly with their phone camera.</p>
                                 <p class="text-xs text-slate-400 pt-1">Total Washes: <strong id="card-total-washes" class="text-white">0</strong> • Redeemed: <strong id="card-free-redeemed" class="text-amber-400">0</strong></p>
                             </div>
                         </div>
@@ -308,11 +316,16 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3">
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-                        <span class="text-xs font-bold text-slate-200">Staff POS Active • 1 Pt = ₹1 Wash • 45d Expiry • Reward Wash 9 AM–5 PM</span>
+                        <span class="text-xs font-bold text-slate-200">Staff POS • Sync ID: <code id="pos-sync-key-label" class="text-sky-400">aquashine_main</code></span>
                     </div>
-                    <button onclick="lockStaffPos()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-300 border border-slate-700 transition">
-                        Lock POS
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button onclick="manualSyncNow()" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-xs font-bold text-emerald-300 border border-emerald-500/30 transition">
+                            ↻ Sync Now
+                        </button>
+                        <button onclick="lockStaffPos()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-300 border border-slate-700 transition">
+                            Lock POS
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Daily Summary Metrics -->
@@ -348,20 +361,33 @@
                     </div>
                 </div>
 
-                <!-- Customer Search & Quick Registration -->
+                <!-- Customer Search, QR Scanner & Quick Registration -->
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-                    <div class="flex items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-base font-bold text-white">Customer Lookup & Wash Terminal</h2>
-                        <button onclick="openNewCustomerModal()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-xs sm:text-sm transition shadow-md shadow-emerald-500/20">
-                            + New Customer
-                        </button>
+                        <div class="flex items-center gap-2">
+                            <button onclick="openQrScannerModal()" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 text-white font-bold text-xs sm:text-sm transition shadow-md shadow-sky-500/20 flex items-center gap-1.5">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10"/>
+                                </svg>
+                                <span>Scan QR</span>
+                            </button>
+                            <button onclick="openNewCustomerModal()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-xs sm:text-sm transition shadow-md shadow-emerald-500/20">
+                                + New Customer
+                            </button>
+                        </div>
                     </div>
 
-                    <div class="relative">
-                        <input id="staff-search-input" oninput="renderStaffCustomerList()" type="text" placeholder="Search by license plate, phone, name, or ID..." class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-10 pr-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
-                        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/>
-                        </svg>
+                    <div class="relative flex items-center gap-2">
+                        <div class="relative flex-1">
+                            <input id="staff-search-input" oninput="renderStaffCustomerList()" type="text" placeholder="Search by license plate, phone, name, or ID..." class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-10 pr-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+                            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/>
+                            </svg>
+                        </div>
+                        <button onclick="clearStaffSearch()" id="clear-search-btn" class="hidden px-3 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 border border-slate-700">
+                            Clear
+                        </button>
                     </div>
 
                     <!-- Wash Package Selector for Logging Paid Washes -->
@@ -393,10 +419,24 @@
                 <!-- Tariff Chart & Shop Settings -->
                 <details class="bg-slate-900 border border-slate-800 rounded-2xl p-4 group">
                     <summary class="cursor-pointer font-bold text-sm text-slate-200 flex items-center justify-between list-none">
-                        <span>⚙️ Tariff Matrix, PIN, Shop Status & Settings</span>
+                        <span>⚙️ Multi-Device Cloud Sync, Tariff Matrix, PIN & Settings</span>
                         <span class="text-xs text-sky-400 group-open:rotate-180 transition-transform">▼</span>
                     </summary>
                     <div class="mt-4 pt-4 border-t border-slate-800 space-y-4">
+                        <!-- Multi-Device Cloud Sync Key -->
+                        <div class="bg-sky-950/30 border border-sky-500/30 rounded-xl p-3.5 space-y-2">
+                            <label class="block text-xs font-extrabold uppercase tracking-wider text-sky-300">☁️ Multi-Device Cloud Sync Code (Use Same Code on All Phones)</label>
+                            <p class="text-[11px] text-slate-300 leading-relaxed">
+                                Enter the exact same <strong>Cloud Sync Code</strong> on every staff Android phone/tablet so customer records, points, and redemptions stay synced across all devices automatically.
+                            </p>
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <input id="setting-cloud-sync-key" type="text" placeholder="e.g. aquashine_toorsa_01" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-white">
+                                <button type="button" onclick="connectCloudSyncKey()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">
+                                    Connect & Pull Data
+                                </button>
+                            </div>
+                        </div>
+
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-xs text-slate-400 mb-1">Car Wash Shop Name</label>
@@ -426,27 +466,62 @@
 
                         <!-- Live Tariff Matrix Table -->
                         <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-sky-400 mb-2">Active Vehicle, Wash, Rate (₹) & Loyalty Points Table</label>
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-sky-400">Active Vehicle, Wash, Rate (₹) & Loyalty Points Table</label>
+                                <span class="text-[11px] text-slate-400">Edit values directly & click Save</span>
+                            </div>
                             <div class="overflow-x-auto rounded-xl border border-slate-800">
                                 <table class="w-full text-left text-xs">
                                     <thead class="bg-slate-950 text-slate-400 uppercase text-[10px]">
                                         <tr>
-                                            <th class="px-3 py-2">Vehicle</th>
-                                            <th class="px-3 py-2">Wash</th>
-                                            <th class="px-3 py-2 text-right">Rate (₹)</th>
-                                            <th class="px-3 py-2 text-right">Points Earned</th>
+                                            <th class="px-2.5 py-2">Vehicle</th>
+                                            <th class="px-2.5 py-2">Wash Service</th>
+                                            <th class="px-2.5 py-2 text-right">Rate (₹)</th>
+                                            <th class="px-2.5 py-2 text-right">Points</th>
+                                            <th class="px-2 py-2 text-center">Del</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tariff-table-body" class="divide-y divide-slate-800 bg-slate-900/60">
-                                        <!-- Populated dynamically -->
+                                        <!-- Populated dynamically with editable inputs -->
                                     </tbody>
                                 </table>
+                            </div>
+
+                            <!-- Add New Service Form -->
+                            <div class="mt-3 bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2.5">
+                                <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">+ Add New Service to Tariff</p>
+                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                                    <div class="sm:col-span-3">
+                                        <input id="new-service-vehicle" list="vehicle-category-suggestions" type="text" placeholder="Vehicle (e.g. SUV)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs uppercase text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+                                        <datalist id="vehicle-category-suggestions">
+                                            <option value="TAXI SMALL">
+                                            <option value="TAXI BIG">
+                                            <option value="HATCHBACK SEDAN">
+                                            <option value="SUV">
+                                            <option value="TWO WILLER">
+                                        </datalist>
+                                    </div>
+                                    <div class="sm:col-span-4">
+                                        <input id="new-service-wash" type="text" placeholder="Service Name (e.g. FOAM WASH)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs uppercase text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <input id="new-service-rate" type="number" min="1" step="1" placeholder="Rate ₹" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <input id="new-service-points" type="number" min="0" step="0.5" placeholder="Points" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+                                    </div>
+                                    <div class="sm:col-span-1">
+                                        <button type="button" onclick="addNewTariffService()" class="w-full h-full py-2 px-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition">
+                                            Add
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
                         <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
                             <button onclick="saveShopSettings()" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs transition">
-                                Save & Sync Settings
+                                Save & Sync All Settings & Prices
                             </button>
                             <button onclick="resetDemoData()" class="px-3.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-semibold text-xs transition">
                                 Reset Default Tariff & Demo Data
@@ -457,6 +532,49 @@
             </div>
         </section>
     </main>
+
+    <!-- ========================================================= -->
+    <!-- MODAL: LIVE CAMERA QR SCANNER (FOR STAFF POS)             -->
+    <!-- ========================================================= -->
+    <div id="modal-qr-scanner" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">📷</span>
+                    <h3 class="text-base sm:text-lg font-extrabold text-white">Scan Customer QR Pass</h3>
+                </div>
+                <button onclick="closeQrScannerModal()" class="text-slate-400 hover:text-white px-2 py-1 text-lg font-bold">✕</button>
+            </div>
+
+            <p class="text-xs text-slate-300">
+                Point your Android rear camera at the QR code shown on the customer's phone screen.
+            </p>
+
+            <!-- Live Video Viewfinder -->
+            <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 aspect-square flex items-center justify-center">
+                <video id="qr-video" playsinline muted class="w-full h-full object-cover"></video>
+                <canvas id="qr-canvas" class="hidden"></canvas>
+                <!-- Aiming Frame Overlay -->
+                <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <div class="w-52 h-52 border-2 border-sky-400 rounded-2xl shadow-[0_0_0_9999px_rgba(2,6,23,0.45)]"></div>
+                </div>
+                <div id="qr-scanner-status" class="absolute bottom-3 left-3 right-3 text-center text-xs font-semibold bg-slate-950/85 text-sky-300 px-3 py-1.5 rounded-xl border border-slate-800">
+                    Starting camera...
+                </div>
+            </div>
+
+            <!-- Fallback: Snap / Upload Photo of QR Code -->
+            <div class="flex flex-col sm:flex-row gap-2">
+                <label class="flex-1 cursor-pointer py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-center text-xs font-bold text-slate-200 transition">
+                    📸 Snap Photo of QR (Fallback)
+                    <input type="file" accept="image/*" capture="environment" onchange="scanQrFromImageFile(event)" class="hidden">
+                </label>
+                <button type="button" onclick="closeQrScannerModal()" class="py-2.5 px-4 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 font-bold text-xs">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- ========================================================= -->
     <!-- MODAL: ADD NEW CUSTOMER                                   -->
@@ -507,6 +625,28 @@
     </div>
 
     <!-- ========================================================= -->
+    <!-- MODAL: CONFIRM DELETE CUSTOMER                            -->
+    <!-- ========================================================= -->
+    <div id="modal-delete-customer" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-rose-500/40 rounded-3xl max-w-sm w-full p-5 sm:p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">🗑️</span>
+                    <h3 class="text-lg font-extrabold text-white">Delete Customer?</h3>
+                </div>
+                <button onclick="closeDeleteCustomerModal()" class="text-slate-400 hover:text-white p-1">✕</button>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Are you sure you want to permanently delete <strong id="delete-cust-name" class="text-white">--</strong> (<span id="delete-cust-plate" class="font-mono text-amber-300">--</span>)? All their loyalty points and wash history will be removed across all devices.
+            </p>
+            <div class="pt-1 flex gap-2">
+                <button type="button" onclick="closeDeleteCustomerModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-sm">Cancel</button>
+                <button type="button" onclick="confirmDeleteCustomer()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm shadow-md shadow-rose-600/20">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
     <!-- MODAL: ANDROID INSTALLATION GUIDE                         -->
     <!-- ========================================================= -->
     <div id="modal-install" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -522,7 +662,7 @@
                 Install this Car Wash Loyalty App directly onto your Android phone or POS tablet so it works full-screen like a native app:
             </p>
             <ol class="space-y-2.5 text-xs sm:text-sm text-slate-300 bg-slate-950 border border-slate-800 rounded-2xl p-4 list-decimal list-inside">
-                <li>Open this page in <strong class="text-white">Google Chrome</strong> on your Android device.</li>
+                <li>Open your live website link in <strong class="text-white">Google Chrome</strong> on your Android device.</li>
                 <li>Tap the <strong class="text-sky-400">⋮ (Three Dots)</strong> menu in the top-right corner.</li>
                 <li>Tap <strong class="text-emerald-400">"Add to Home screen"</strong> or <strong class="text-emerald-400">"Install app"</strong>.</li>
                 <li>Tap <strong class="text-white">Install</strong> — the AquaShine icon will appear on your Android Home Screen!</li>
@@ -538,7 +678,7 @@
     </div>
 
     <!-- ========================================================= -->
-    <!-- APPLICATION LOGIC, 45-DAY EXPIRY & CLOUD SYNC             -->
+    <!-- APPLICATION LOGIC, CROSS-DEVICE SYNC & QR SCANNER         -->
     <!-- ========================================================= -->
     <script>
         /**
@@ -576,10 +716,27 @@
         /**
          * 2. Constants & Exact Tariff Matrix
          */
-        const STORAGE_KEY = 'aquashine_loyalty_v6';
-        const CLOUD_API_URL = 'https://kvdb.io/A2k9LmP7xQ4vR8wN3zT6yB/aquashine_cloud_v6';
+        const STORAGE_KEY = 'aquashine_loyalty_v7';
+        const SYNC_KEY_STORAGE = 'aquashine_cloud_sync_key_v7';
+        const DEFAULT_SYNC_KEY = 'aquashine_main_shop_v7';
         const PACKAGE_VALIDITY_DAYS = 30;
         const POINTS_EXPIRY_DAYS = 45;
+
+        function getCloudSyncKey() {
+            const params = new URLSearchParams(window.location.search);
+            const urlShop = params.get('shop');
+            if (urlShop && urlShop.trim()) {
+                const cleaned = urlShop.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+                localStorage.setItem(SYNC_KEY_STORAGE, cleaned);
+                return cleaned;
+            }
+            return localStorage.getItem(SYNC_KEY_STORAGE) || DEFAULT_SYNC_KEY;
+        }
+
+        function getCloudEndpointUrl() {
+            const key = encodeURIComponent(getCloudSyncKey());
+            return `https://kvdb.io/A2k9LmP7xQ4vR8wN3zT6yB/${key}`;
+        }
 
         const TARIFF_MATRIX = [
             { id: 'TS_BASIC', vehicle: 'TAXI SMALL', wash: 'BASIC WASH', rate: 200, points: 30 },
@@ -724,7 +881,7 @@
             const validUntil = addDaysIso(today, PACKAGE_VALIDITY_DAYS);
 
             return {
-                updatedAt: Date.now(),
+                updatedAt: 1, // Low initial timestamp so cloud data always wins on a new device!
                 settings: {
                     shopName: 'AquaShine Car Wash',
                     staffPin: '1234',
@@ -818,6 +975,7 @@
         let activeCustomerId = null;
         let isStaffUnlocked = false;
         let currentMode = 'customer';
+        let isSyncInFlight = false;
 
         function setCloudBadge(status, label) {
             const badge = document.getElementById('cloud-status-badge');
@@ -841,10 +999,13 @@
             } catch (e) {
                 console.error("Local save failed:", e);
             }
+
             setCloudBadge('syncing', 'Syncing...');
+            isSyncInFlight = true;
             try {
-                const res = await fetch(CLOUD_API_URL, {
-                    method: 'POST',
+                // kvdb.io requires PUT to overwrite an existing key cleanly across devices
+                const res = await fetch(getCloudEndpointUrl(), {
+                    method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(appState)
                 });
@@ -855,16 +1016,26 @@
                 }
             } catch (e) {
                 setCloudBadge('offline', 'Offline Saved');
+            } finally {
+                isSyncInFlight = false;
             }
         }
 
-        async function pullFromCloud(silent = true) {
+        async function pullFromCloud(silent = true, forceOverwrite = false) {
+            if (isSyncInFlight && !forceOverwrite) return;
             try {
-                const res = await fetch(CLOUD_API_URL, { cache: 'no-store' });
+                const url = `${getCloudEndpointUrl()}?t=${Date.now()}`;
+                const res = await fetch(url, { cache: 'no-store' });
+                if (res.status === 404) {
+                    // First time this Cloud Sync Key is used: seed it to cloud
+                    await saveState();
+                    return;
+                }
                 if (!res.ok) return;
                 const remoteData = await res.json();
                 if (remoteData && Array.isArray(remoteData.customers)) {
-                    if ((remoteData.updatedAt || 0) > (appState.updatedAt || 0)) {
+                    const isNewer = (remoteData.updatedAt || 0) > (appState.updatedAt || 0);
+                    if (forceOverwrite || isNewer) {
                         if (!remoteData.settings) remoteData.settings = {};
                         if (!Array.isArray(remoteData.settings.tariff) || remoteData.settings.tariff.length === 0) {
                             remoteData.settings.tariff = JSON.parse(JSON.stringify(TARIFF_MATRIX));
@@ -873,14 +1044,36 @@
                         appState = remoteData;
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
                         refreshAllViews();
-                        if (!silent) showToast('Synced latest records from cloud', '☁️');
+                        if (!silent) showToast('Synced latest data across devices!', '☁️');
+                    } else if (!silent) {
+                        showToast('All devices are up to date!', '✅');
                     }
                     setCloudBadge('synced', 'Cloud Synced');
                 }
             } catch (e) {
                 setCloudBadge('offline', 'Offline Mode');
+                if (!silent) showToast('Could not reach cloud — check internet', '⚠️');
             }
         }
+
+        window.manualSyncNow = async function() {
+            setCloudBadge('syncing', 'Syncing...');
+            await pullFromCloud(false, false);
+        };
+
+        window.connectCloudSyncKey = async function() {
+            const input = document.getElementById('setting-cloud-sync-key');
+            const raw = (input?.value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+            if (!raw) {
+                showToast('Please enter a valid Cloud Sync Code', '⚠️');
+                return;
+            }
+            localStorage.setItem(SYNC_KEY_STORAGE, raw);
+            appState.updatedAt = 0; // Force pull from the connected shop bucket
+            showToast(`Connecting to shop "${raw}"...`, '☁️');
+            await pullFromCloud(false, true);
+            renderStaffPos();
+        };
 
         /**
          * 4. Navigation & Private Customer Lookup
@@ -907,15 +1100,18 @@
             }
         };
 
-        window.lookupPrivateCustomerPass = function(event) {
+        window.lookupPrivateCustomerPass = async function(event) {
             if (event) event.preventDefault();
             const inputEl = document.getElementById('private-lookup-input');
             const errorEl = document.getElementById('private-lookup-error');
             const rawQuery = (inputEl.value || '').trim().toLowerCase();
+            if (!rawQuery) return;
+
+            // Pull latest cloud records first in case staff just added this customer on another phone
+            await pullFromCloud(true, false);
+
             const digitsOnly = rawQuery.replace(/\D/g, '');
             const alphaNumOnly = rawQuery.replace(/[^a-z0-9]/g, '');
-
-            if (!rawQuery) return;
 
             const matched = appState.customers.find(c => {
                 const cPhoneDigits = (c.phone || '').replace(/\D/g, '');
@@ -959,6 +1155,7 @@
                 pinInput.value = '';
                 errorEl.classList.add('hidden');
                 updateStaffAuthUI();
+                pullFromCloud(true, false);
                 showToast('Staff POS Unlocked', '🔓');
             } else {
                 errorEl.classList.remove('hidden');
@@ -1129,14 +1326,16 @@
                 eligibleListEl.innerHTML = `<span class="text-xs text-slate-400">No washes unlocked yet — keep earning points on every wash!</span>`;
             }
 
-            // Render QR Code
+            // Render QR Code (Includes shop sync key + pass ID so scanning loads it anywhere)
             const qrContainer = document.getElementById('customer-qrcode');
             qrContainer.innerHTML = '';
+            const shopParam = encodeURIComponent(getCloudSyncKey());
+            const qrPayload = `${window.location.origin}${window.location.pathname}?shop=${shopParam}&pass=${encodeURIComponent(customer.id)}`;
             try {
                 new QRCode(qrContainer, {
-                    text: `${window.location.origin}${window.location.pathname}?pass=${encodeURIComponent(customer.id)}`,
-                    width: 84,
-                    height: 84,
+                    text: qrPayload,
+                    width: 88,
+                    height: 88,
                     colorDark: "#020617",
                     colorLight: "#ffffff",
                     correctLevel: QRCode.CorrectLevel.M
@@ -1194,6 +1393,9 @@
          * 7. Staff POS Rendering & Actions
          */
         window.renderStaffPos = function() {
+            const syncLabel = document.getElementById('pos-sync-key-label');
+            if (syncLabel) syncLabel.textContent = getCloudSyncKey();
+
             const membersEl = document.getElementById('stat-total-members');
             const washesEl = document.getElementById('stat-total-washes');
             const redeemedEl = document.getElementById('stat-total-redeemed');
@@ -1268,12 +1470,14 @@
             }
 
             // Populate Shop Settings & Tariff Table
+            const syncKeyInput = document.getElementById('setting-cloud-sync-key');
             const shopInput = document.getElementById('setting-shop-name');
             const pinInput = document.getElementById('setting-staff-pin');
             const closedSelect = document.getElementById('setting-shop-closed');
             const enforceCheck = document.getElementById('setting-enforce-rules');
             const tariffBody = document.getElementById('tariff-table-body');
 
+            if (syncKeyInput) syncKeyInput.value = getCloudSyncKey();
             if (shopInput) shopInput.value = appState.settings.shopName || 'AquaShine Car Wash';
             if (pinInput) pinInput.value = appState.settings.staffPin || '1234';
             if (closedSelect) closedSelect.value = String(Boolean(appState.settings.shopClosedToday));
@@ -1281,11 +1485,24 @@
 
             if (tariffBody) {
                 tariffBody.innerHTML = tariffList.map(t => `
-                    <tr>
-                        <td class="px-3 py-2 font-semibold text-white">${escapeHtml(t.vehicle)}</td>
-                        <td class="px-3 py-2 text-slate-300">${escapeHtml(t.wash)}</td>
-                        <td class="px-3 py-2 text-right font-mono text-amber-300">₹${t.rate}</td>
-                        <td class="px-3 py-2 text-right font-mono font-bold text-emerald-400">+${formatPts(t.points)}</td>
+                    <tr data-tariff-id="${escapeHtml(t.id)}">
+                        <td class="px-2 py-2">
+                            <input type="text" data-field="vehicle" value="${escapeHtml(t.vehicle)}" class="w-full min-w-[95px] bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-semibold uppercase text-white focus:outline-none focus:border-sky-500">
+                        </td>
+                        <td class="px-2 py-2">
+                            <input type="text" data-field="wash" value="${escapeHtml(t.wash)}" class="w-full min-w-[130px] bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs uppercase text-slate-200 focus:outline-none focus:border-sky-500">
+                        </td>
+                        <td class="px-2 py-2 text-right">
+                            <input type="number" min="1" step="1" data-field="rate" value="${t.rate}" class="w-20 text-right bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-amber-300 focus:outline-none focus:border-sky-500">
+                        </td>
+                        <td class="px-2 py-2 text-right">
+                            <input type="number" min="0" step="0.5" data-field="points" value="${t.points}" class="w-20 text-right bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono font-bold text-emerald-400 focus:outline-none focus:border-sky-500">
+                        </td>
+                        <td class="px-2 py-2 text-center">
+                            <button type="button" onclick="deleteTariffService('${escapeHtml(t.id)}')" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-xs font-bold transition" title="Remove service">
+                                ✕
+                            </button>
+                        </td>
                     </tr>
                 `).join('');
             }
@@ -1293,11 +1510,98 @@
             renderStaffCustomerList();
         };
 
+        function readEditedTariffFromTable() {
+            const tariffBody = document.getElementById('tariff-table-body');
+            if (!tariffBody) return appState.settings.tariff || [];
+            const rows = Array.from(tariffBody.querySelectorAll('tr[data-tariff-id]'));
+            const updated = [];
+            for (const row of rows) {
+                const id = row.getAttribute('data-tariff-id');
+                const vehicle = (row.querySelector('[data-field="vehicle"]')?.value || '').trim().toUpperCase();
+                const wash = (row.querySelector('[data-field="wash"]')?.value || '').trim().toUpperCase();
+                const rate = parseFloat(row.querySelector('[data-field="rate"]')?.value);
+                const points = parseFloat(row.querySelector('[data-field="points"]')?.value);
+                if (vehicle && wash && !isNaN(rate) && rate > 0 && !isNaN(points) && points >= 0) {
+                    updated.push({
+                        id,
+                        vehicle,
+                        wash,
+                        rate: Math.round(rate * 100) / 100,
+                        points: Math.round(points * 10) / 10
+                    });
+                }
+            }
+            return updated;
+        }
+
+        window.addNewTariffService = function() {
+            const vehicleInput = document.getElementById('new-service-vehicle');
+            const washInput = document.getElementById('new-service-wash');
+            const rateInput = document.getElementById('new-service-rate');
+            const pointsInput = document.getElementById('new-service-points');
+
+            const vehicle = (vehicleInput?.value || '').trim().toUpperCase();
+            const wash = (washInput?.value || '').trim().toUpperCase();
+            const rate = parseFloat(rateInput?.value);
+            const points = parseFloat(pointsInput?.value);
+
+            if (!vehicle || !wash || isNaN(rate) || rate <= 0 || isNaN(points) || points < 0) {
+                showToast('Enter Vehicle, Service Name, valid Rate (₹) & Points', '⚠️');
+                return;
+            }
+
+            // Preserve any unsaved inline table edits before appending the new service
+            const currentTariff = readEditedTariffFromTable();
+            const newId = 'SRV_' + Date.now().toString(36).toUpperCase();
+            currentTariff.push({
+                id: newId,
+                vehicle,
+                wash,
+                rate: Math.round(rate * 100) / 100,
+                points: Math.round(points * 10) / 10
+            });
+
+            appState.settings.tariff = currentTariff;
+            saveState();
+
+            vehicleInput.value = '';
+            washInput.value = '';
+            rateInput.value = '';
+            pointsInput.value = '';
+
+            refreshAllViews();
+            showToast(`Added "${vehicle} — ${wash}" (₹${rate} • +${formatPts(points)} pts)!`, '✅');
+        };
+
+        window.deleteTariffService = function(tariffId) {
+            const currentTariff = readEditedTariffFromTable();
+            if (currentTariff.length <= 1) {
+                showToast('At least one wash service must remain in the tariff.', '⚠️');
+                return;
+            }
+            appState.settings.tariff = currentTariff.filter(t => t.id !== tariffId);
+            saveState();
+            refreshAllViews();
+            showToast('Service removed from tariff & synced!', '🗑️');
+        };
+
+        window.clearStaffSearch = function() {
+            const input = document.getElementById('staff-search-input');
+            if (input) input.value = '';
+            renderStaffCustomerList();
+        };
+
         window.renderStaffCustomerList = function() {
             const listContainer = document.getElementById('staff-customer-list');
+            const clearBtn = document.getElementById('clear-search-btn');
             if (!listContainer) return;
 
             const query = (document.getElementById('staff-search-input')?.value || '').trim().toLowerCase();
+            if (clearBtn) {
+                if (query) clearBtn.classList.remove('hidden');
+                else clearBtn.classList.add('hidden');
+            }
+
             const tariffList = appState.settings.tariff || TARIFF_MATRIX;
 
             const filtered = appState.customers.filter(c =>
@@ -1338,7 +1642,7 @@
                                 <div class="flex items-center gap-2 flex-wrap">
                                     <h4 class="font-bold text-white text-base">${escapeHtml(c.name)}</h4>
                                     <span class="font-mono text-xs font-bold bg-slate-950 text-amber-300 border border-slate-700 px-2 py-0.5 rounded">${escapeHtml(c.plate)}</span>
-                                    <span class="text-xs text-slate-400">${escapeHtml(c.vehicleType)} • ${escapeHtml(c.phone)}</span>
+                                    <span class="text-xs text-slate-400">${escapeHtml(c.vehicleType)} • ${escapeHtml(c.phone)} • <span class="text-sky-400 font-mono">${escapeHtml(c.id)}</span></span>
                                 </div>
                                 <p class="text-[11px] text-amber-300/90 mt-1">⏳ ${ptsExpiryInfo}</p>
                             </div>
@@ -1390,6 +1694,9 @@
                                 </button>
                                 <button onclick="copyCustomerDirectLink('${c.id}')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1.5 rounded-lg font-semibold transition">
                                     🔗 Copy Link
+                                </button>
+                                <button onclick="openDeleteCustomerModal('${c.id}')" class="text-xs bg-rose-950/70 hover:bg-rose-900/80 text-rose-300 border border-rose-500/30 px-2.5 py-1.5 rounded-lg font-semibold transition" title="Delete Customer">
+                                    🗑️ Delete
                                 </button>
                             </div>
                         </div>
@@ -1473,15 +1780,160 @@
         };
 
         /**
-         * 8. New Customer Registration
+         * 8. Live Android Camera QR Scanner (for Staff POS)
+         */
+        let qrCameraStream = null;
+        let qrScanAnimationId = null;
+
+        window.openQrScannerModal = async function() {
+            const modal = document.getElementById('modal-qr-scanner');
+            const statusEl = document.getElementById('qr-scanner-status');
+            const videoEl = document.getElementById('qr-video');
+
+            modal.classList.remove('hidden');
+            statusEl.textContent = 'Requesting Android camera...';
+
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    statusEl.textContent = 'Live camera requires HTTPS. Use "Snap Photo of QR" below.';
+                    return;
+                }
+
+                qrCameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: 'environment' } },
+                    audio: false
+                });
+                videoEl.srcObject = qrCameraStream;
+                await videoEl.play();
+                statusEl.textContent = 'Scanning... Hold customer QR code inside the frame';
+                startQrScanLoop();
+            } catch (err) {
+                statusEl.textContent = 'Camera blocked or unavailable — tap "Snap Photo of QR" below.';
+            }
+        };
+
+        window.closeQrScannerModal = function() {
+            const modal = document.getElementById('modal-qr-scanner');
+            modal.classList.add('hidden');
+            if (qrScanAnimationId) {
+                cancelAnimationFrame(qrScanAnimationId);
+                qrScanAnimationId = null;
+            }
+            if (qrCameraStream) {
+                qrCameraStream.getTracks().forEach(t => t.stop());
+                qrCameraStream = null;
+            }
+        };
+
+        function startQrScanLoop() {
+            const videoEl = document.getElementById('qr-video');
+            const canvasEl = document.getElementById('qr-canvas');
+            const ctx = canvasEl.getContext('2d', { willReadFrequently: true });
+
+            function tick() {
+                if (!qrCameraStream) return;
+                if (videoEl.readyState === videoEl.HAVE_ENOUGH_DATA) {
+                    canvasEl.width = videoEl.videoWidth;
+                    canvasEl.height = videoEl.videoHeight;
+                    ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
+                    const imageData = ctx.getImageData(0, 0, canvasEl.width, canvasEl.height);
+
+                    if (typeof jsQR === 'function') {
+                        const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                            inversionAttempts: 'dontInvert'
+                        });
+                        if (code && code.data) {
+                            handleScannedQrPayload(code.data);
+                            return;
+                        }
+                    }
+                }
+                qrScanAnimationId = requestAnimationFrame(tick);
+            }
+            qrScanAnimationId = requestAnimationFrame(tick);
+        }
+
+        window.scanQrFromImageFile = function(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const statusEl = document.getElementById('qr-scanner-status');
+            statusEl.textContent = 'Reading QR from photo...';
+
+            const img = new Image();
+            img.onload = function() {
+                const canvas = document.getElementById('qr-canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                ctx.drawImage(img, 0, 0);
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+                if (typeof jsQR === 'function') {
+                    const code = jsQR(imageData.data, imageData.width, imageData.height);
+                    if (code && code.data) {
+                        handleScannedQrPayload(code.data);
+                        return;
+                    }
+                }
+                statusEl.textContent = 'No QR code detected in photo. Try again clearly.';
+                showToast('Could not detect QR in photo', '⚠️');
+            };
+            img.src = URL.createObjectURL(file);
+            event.target.value = '';
+        };
+
+        async function handleScannedQrPayload(rawText) {
+            closeQrScannerModal();
+
+            let extractedId = rawText.trim();
+            try {
+                const parsedUrl = new URL(rawText);
+                const passParam = parsedUrl.searchParams.get('pass');
+                if (passParam) extractedId = passParam.trim();
+            } catch (e) {
+                // Not a full URL; treat rawText directly as Member ID / plate / phone
+            }
+
+            // Refresh from cloud first so newly registered members are found immediately
+            await pullFromCloud(true, false);
+
+            const searchInput = document.getElementById('staff-search-input');
+            if (searchInput) {
+                searchInput.value = extractedId;
+            }
+            renderStaffCustomerList();
+
+            const found = appState.customers.find(c =>
+                c.id.toLowerCase() === extractedId.toLowerCase() ||
+                c.plate.toLowerCase() === extractedId.toLowerCase() ||
+                c.phone.includes(extractedId)
+            );
+
+            if (found) {
+                showToast(`Scanned Pass: ${found.name} (${found.plate})`, '✅');
+            } else {
+                showToast(`Scanned "${extractedId}" — check search results`, '🔍');
+            }
+        }
+
+        /**
+         * 9. New Customer Registration
          */
         window.syncNewCustomerPackageOptions = function() {
-            const vehicle = document.getElementById('new-cust-vehicle')?.value;
+            const vehicleSelect = document.getElementById('new-cust-vehicle');
             const pkgSelect = document.getElementById('new-cust-package');
             const tariffList = appState.settings.tariff || TARIFF_MATRIX;
-            if (!pkgSelect) return;
+            if (!pkgSelect || !vehicleSelect) return;
 
-            const matching = tariffList.filter(t => t.vehicle === vehicle);
+            // Keep vehicle dropdown synced with all unique vehicle categories in tariff
+            const uniqueVehicles = [...new Set(tariffList.map(t => t.vehicle))];
+            const currentVeh = vehicleSelect.value;
+            vehicleSelect.innerHTML = uniqueVehicles.map(v =>
+                `<option value="${escapeHtml(v)}" ${v === currentVeh ? 'selected' : ''}>${escapeHtml(v)}</option>`
+            ).join('');
+
+            const selectedVehicle = vehicleSelect.value;
+            const matching = tariffList.filter(t => t.vehicle === selectedVehicle);
             const listToShow = matching.length > 0 ? matching : tariffList;
             pkgSelect.innerHTML = listToShow.map(t =>
                 `<option value="${t.id}">${formatTariffLabel(t)}</option>`
@@ -1495,6 +1947,37 @@
 
         window.closeNewCustomerModal = function() {
             document.getElementById('modal-new-customer').classList.add('hidden');
+        };
+
+        let pendingDeleteCustomerId = null;
+
+        window.openDeleteCustomerModal = function(customerId) {
+            const customer = appState.customers.find(c => c.id === customerId);
+            if (!customer) return;
+            pendingDeleteCustomerId = customerId;
+            document.getElementById('delete-cust-name').textContent = customer.name;
+            document.getElementById('delete-cust-plate').textContent = customer.plate;
+            document.getElementById('modal-delete-customer').classList.remove('hidden');
+        };
+
+        window.closeDeleteCustomerModal = function() {
+            pendingDeleteCustomerId = null;
+            document.getElementById('modal-delete-customer').classList.add('hidden');
+        };
+
+        window.confirmDeleteCustomer = function() {
+            if (!pendingDeleteCustomerId) return;
+            const idx = appState.customers.findIndex(c => c.id === pendingDeleteCustomerId);
+            if (idx !== -1) {
+                const removed = appState.customers.splice(idx, 1)[0];
+                if (activeCustomerId === removed.id) {
+                    activeCustomerId = null;
+                }
+                saveState();
+                refreshAllViews();
+                showToast(`Deleted ${removed.name} (${removed.plate})`, '🗑️');
+            }
+            closeDeleteCustomerModal();
         };
 
         window.handleAddCustomer = function(event) {
@@ -1545,25 +2028,29 @@
             document.getElementById('new-cust-phone').value = '';
             closeNewCustomerModal();
             renderStaffPos();
-            showToast(`Registered ${name} (${plate})!`, '✅');
+            showToast(`Registered ${name} (${plate}) & synced to cloud!`, '✅');
         };
 
         /**
-         * 9. Settings & Data Management
+         * 10. Settings & Data Management
          */
         window.saveShopSettings = function() {
             const shopName = document.getElementById('setting-shop-name').value.trim() || 'AquaShine Car Wash';
             const staffPin = document.getElementById('setting-staff-pin').value.trim() || '1234';
             const shopClosedToday = document.getElementById('setting-shop-closed')?.value === 'true';
             const enforceRedemptionRules = Boolean(document.getElementById('setting-enforce-rules')?.checked);
+            const editedTariff = readEditedTariffFromTable();
 
             appState.settings.shopName = shopName;
             appState.settings.staffPin = staffPin;
             appState.settings.shopClosedToday = shopClosedToday;
             appState.settings.enforceRedemptionRules = enforceRedemptionRules;
+            if (editedTariff.length > 0) {
+                appState.settings.tariff = editedTariff;
+            }
             saveState();
             refreshAllViews();
-            showToast('Shop settings, status & PIN synced!', '⚙️');
+            showToast('Shop settings, prices, points & PIN synced across devices!', '⚙️');
         };
 
         window.resetDemoData = function() {
@@ -1582,17 +2069,22 @@
         }
 
         /**
-         * 10. Expiring Points Reminder Messaging (WhatsApp, SMS & Copy)
+         * 11. Expiring Points Reminder Messaging (WhatsApp, SMS & Copy)
          */
+        function buildCustomerPassUrl(customerId) {
+            const shopParam = encodeURIComponent(getCloudSyncKey());
+            return `${window.location.origin}${window.location.pathname}?shop=${shopParam}&pass=${encodeURIComponent(customerId)}`;
+        }
+
         window.copyCustomerDirectLink = function(customerId) {
-            const url = `${window.location.origin}${window.location.pathname}?pass=${encodeURIComponent(customerId)}`;
+            const url = buildCustomerPassUrl(customerId);
             copyTextFallback(url);
         };
 
         function buildExpiryReminderMessage(customer) {
             const shopName = appState.settings.shopName || 'AquaShine Car Wash';
             const batches = getActivePointBatches(customer);
-            const passUrl = `${window.location.origin}${window.location.pathname}?pass=${encodeURIComponent(customer.id)}`;
+            const passUrl = buildCustomerPassUrl(customer.id);
 
             if (batches.length > 0) {
                 const nextBatch = batches[0];
@@ -1643,7 +2135,7 @@
         };
 
         /**
-         * 11. Modals, Toast & Utilities
+         * 12. Modals, Toast & Utilities
          */
         let toastTimer = null;
         window.showToast = function(message, icon = '✅') {
@@ -1689,8 +2181,11 @@
                 .replace(/"/g, '&quot;');
         }
 
-        // Check URL parameter (?pass=CW-1001) on load
-        (function initApp() {
+        // Initialize app & sync immediately on startup + visibility return
+        (async function initApp() {
+            // Ensure sync key is saved
+            localStorage.setItem(SYNC_KEY_STORAGE, getCloudSyncKey());
+
             const params = new URLSearchParams(window.location.search);
             const passId = params.get('pass');
             if (passId) {
@@ -1700,8 +2195,26 @@
                 }
             }
             refreshAllViews();
-            pullFromCloud(true);
-            setInterval(() => pullFromCloud(true), 20000);
+
+            // Pull latest data from cloud right away
+            await pullFromCloud(true, false);
+
+            // Re-check ?pass= after cloud sync in case customer was added on another device
+            if (passId && !activeCustomerId) {
+                const foundAfterSync = appState.customers.find(c => c.id.toLowerCase() === passId.trim().toLowerCase());
+                if (foundAfterSync) {
+                    activeCustomerId = foundAfterSync.id;
+                    refreshAllViews();
+                }
+            }
+
+            // Auto-sync every 6 seconds and whenever switching back to the Android app
+            setInterval(() => pullFromCloud(true, false), 6000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    pullFromCloud(true, false);
+                }
+            });
         })();
     </script>
 </body>
