@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Car Wash Loyalty & Rewards PWA</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- QRCode.js for scannable customer loyalty passes -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.35);
+            border-radius: 9999px;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
+            50% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+        }
+        .free-wash-ready {
+            animation: pulseGlow 2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-sky-500 selection:text-white">
+
+    <!-- Top Navigation & Role Switcher -->
+    <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-4 py-3">
+        <div class="max-w-3xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <!-- Brand & Cloud Status -->
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13l2-5a2 2 0 011.9-1.3h10.2a2 2 0 011.9 1.3l2 5M5 13h14v4a1 1 0 01-1 1h-1a1 1 0 01-1-1v-1H8v1a1 1 0 01-1 1H6a1 1 0 01-1-1v-4zm2.5 1.5h.01M16.5 14.5h.01M8 3v1m4-2v2m4-1v1"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 id="header-shop-name" class="font-extrabold text-base sm:text-lg tracking-tight text-white">AquaShine Car Wash</h1>
+                            <span id="cloud-status-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                                <span id="cloud-status-text">Synced</span>
+                            </span>
+                        </div>
+                        <p id="header-promo-subtitle" class="text-xs text-sky-400 font-medium">1 Pt = ₹1 Wash • Points valid 45 days • Reward Wash 9 AM–5 PM</p>
+                    </div>
+                </div>
+
+                <!-- Android Install Button -->
+                <button onclick="openInstallModal()" class="sm:hidden p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700 transition" title="Install on Android">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Mode Toggle -->
+            <div class="flex items-center gap-2">
+                <div class="grid grid-cols-2 bg-slate-950 p-1 rounded-xl border border-slate-800 w-full sm:w-auto">
+                    <button id="tab-customer" onclick="switchMode('customer')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-sky-500 text-white shadow">
+                        Customer Card
+                    </button>
+                    <button id="tab-staff" onclick="switchMode('staff')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white flex items-center justify-center gap-1.5">
+                        <svg id="staff-lock-icon" class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                        </svg>
+                        <span>Staff POS</span>
+                    </button>
+                </div>
+
+                <button onclick="openInstallModal()" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700 text-xs font-semibold transition" title="Install on Android">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"/>
+                    </svg>
+                    <span>Android App</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-5 pb-24 space-y-5">
+
+        <!-- ========================================================= -->
+        <!-- VIEW 1: CUSTOMER LOYALTY CARD (PRIVATE ACCESS ONLY)       -->
+        <!-- ========================================================= -->
+        <section id="view-customer" class="space-y-5">
+
+            <!-- Private Customer Lookup Card -->
+            <div id="customer-lookup-box" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-sky-400">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                            </svg>
+                            Private Member Pass Lookup
+                        </span>
+                        <h2 class="text-base sm:text-lg font-extrabold text-white mt-0.5">View Your Loyalty Card</h2>
+                        <p class="text-xs text-slate-400">Enter your registered mobile number or vehicle license plate to load your personal loyalty pass.</p>
+                    </div>
+                </div>
+
+                <form onsubmit="lookupPrivateCustomerPass(event)" class="flex flex-col sm:flex-row gap-2.5">
+                    <input id="private-lookup-input" type="text" required placeholder="Enter Phone (e.g., 9876543210) or Plate (e.g., WB-74-A-1234)" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+                    <button type="submit" class="px-5 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-white font-bold text-sm transition shadow-md shadow-sky-500/20">
+                        Open My Card
+                    </button>
+                </form>
+
+                <div id="private-lookup-error" class="hidden text-xs text-rose-300 bg-rose-500/15 border border-rose-500/30 rounded-xl px-3 py-2">
+                    No loyalty pass found matching that phone number or license plate. Please check with the car wash counter.
+                </div>
+            </div>
+
+            <!-- Customer Digital Pass Container (Visible ONLY when unlocked) -->
+            <div id="customer-pass-wrapper" class="hidden space-y-5">
+
+                <!-- Signed-in bar -->
+                <div class="flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-xl px-3.5 py-2.5">
+                    <span class="text-xs text-slate-400">Viewing your personal pass</span>
+                    <button onclick="lockCustomerPass()" class="text-xs font-semibold text-sky-400 hover:text-sky-300 underline">
+                        Switch / Sign Out
+                    </button>
+                </div>
+
+                <!-- Digital Loyalty Card -->
+                <div id="loyalty-card-container" class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-sky-950 to-slate-900 border border-sky-500/30 p-5 sm:p-6 shadow-2xl">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-semibold mb-2">
+                                <span id="card-tier-badge">GOLD MEMBER</span>
+                                <span>•</span>
+                                <span id="card-member-id">ID: CW-1001</span>
+                            </div>
+                            <h2 id="card-customer-name" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Rahul Sharma</h2>
+                            <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs sm:text-sm text-slate-300">
+                                <span id="card-vehicle-plate" class="font-mono font-bold bg-slate-950/80 px-2.5 py-0.5 rounded-md border border-slate-700 text-amber-300">WB-74-A-1234</span>
+                                <span id="card-vehicle-type" class="text-slate-300 font-semibold">SUV</span>
+                            </div>
+                        </div>
+
+                        <!-- Active Loyalty Points Balance Box -->
+                        <div class="text-right bg-slate-950/70 border border-slate-800 rounded-2xl px-3.5 py-2.5 shrink-0">
+                            <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Active Points</p>
+                            <p id="card-points-balance" class="text-2xl font-extrabold text-emerald-400">225</p>
+                            <p class="text-[10px] text-slate-400">Worth ₹<span id="card-points-rupees">225</span></p>
+                        </div>
+                    </div>
+
+                    <!-- 45-Day Points Expiry Notice -->
+                    <div id="card-points-expiry-banner" class="mt-3 flex flex-wrap items-center justify-between gap-2 bg-slate-950/75 border border-slate-800 rounded-xl px-3.5 py-2 text-xs">
+                        <span class="text-slate-400">⏳ Points Validity (45 Days from Gain):</span>
+                        <span id="card-next-expiry-text" class="font-bold text-amber-300">No active points yet</span>
+                    </div>
+
+                    <!-- Active Package & 30-Day Validity Box -->
+                    <div class="mt-3 bg-slate-950/75 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Preferred Wash Package</p>
+                                <p id="card-selected-package" class="text-sm font-bold text-sky-300 mt-0.5">SUV — FULL WASH (₹350 • 52.5 pts)</p>
+                            </div>
+                            <span id="card-expiry-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                30 days left
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800/80 text-xs">
+                            <div>
+                                <span class="text-slate-400 block text-[11px]">Purchased On</span>
+                                <span id="card-purchase-date" class="font-semibold text-slate-200">--</span>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-slate-400 block text-[11px]">Valid Until (30 Days)</span>
+                                <span id="card-expiry-date" class="font-bold text-amber-300">--</span>
+                            </div>
+                        </div>
+
+                        <!-- Customer Package Selector -->
+                        <div class="pt-1">
+                            <label for="customer-package-select" class="block text-[11px] text-slate-400 mb-1">Switch Preferred Wash Package:</label>
+                            <select id="customer-package-select" onchange="customerSelectPackage(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+                                <!-- Populated dynamically -->
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Wash Qualification Progress (1 Point = ₹1 Wash Rate) -->
+                    <div class="mt-4 bg-slate-950/60 border border-slate-800/90 rounded-2xl p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span id="card-progress-text" class="text-xs sm:text-sm font-bold text-slate-200">
+                                Earn more points to unlock a FREE wash!
+                            </span>
+                            <span id="card-progress-percent" class="text-xs font-extrabold text-sky-400">
+                                225 pts
+                            </span>
+                        </div>
+
+                        <!-- Progress Bar toward Preferred Wash Rate -->
+                        <div class="w-full h-3.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800 p-0.5">
+                            <div id="card-points-progress-bar" class="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-300" style="width: 64%;"></div>
+                        </div>
+
+                        <!-- Washes Unlocked Right Now with Current Points -->
+                        <div id="customer-eligible-washes-box" class="space-y-1.5 pt-1">
+                            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Washes You Can Redeem Right Now (Points = Wash Rate):</p>
+                            <div id="customer-eligible-washes-list" class="flex flex-wrap gap-1.5">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- QR Code & Stats Footer -->
+                    <div class="mt-4 flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-950/75 border border-slate-800/80 rounded-2xl p-4">
+                        <div class="flex items-center gap-4">
+                            <div id="customer-qrcode" class="bg-white p-2 rounded-xl shrink-0"></div>
+                            <div class="space-y-1">
+                                <p class="text-xs font-bold uppercase tracking-wider text-sky-400">Scan at Counter</p>
+                                <p class="text-xs text-slate-300 leading-relaxed">Show this QR pass to earn points or redeem any wash up to your active points balance.</p>
+                                <p class="text-xs text-slate-400 pt-1">Total Washes: <strong id="card-total-washes" class="text-white">0</strong> • Redeemed: <strong id="card-free-redeemed" class="text-amber-400">0</strong></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Wash & Points Activity History -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300 mb-3">Recent Wash & Points Activity</h3>
+                    <div id="customer-history-list" class="space-y-2.5">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Terms & Conditions on Redeeming Points (Customer View) -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-amber-300">📜 Terms & Conditions on Redeeming Points</h3>
+                    <span id="customer-shop-open-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        Open Today
+                    </span>
+                </div>
+                <ol id="customer-terms-list" class="space-y-1.5 text-xs text-slate-300 list-decimal list-inside leading-relaxed">
+                    <li><strong>45-Day Point Expiry:</strong> Loyalty points expire after <strong>45 days</strong> from the date the points were earned.</li>
+                    <li><strong>Same Licence Plate Only:</strong> Earned points can be redeemed on the <strong>same registered licence plate</strong> only and are non-transferable.</li>
+                    <li><strong>Reward Washing Hours (9:00 AM – 5:00 PM):</strong> Reward/free wash redemption is valid strictly between <strong>9:00 AM and 5:00 PM</strong>.</li>
+                    <li><strong>No Carry-Forward on Closed Days:</strong> Reward washes/slots cannot be carried forward on days when the shop is closed.</li>
+                    <li><strong>Unscheduled Shop Closure:</strong> The shop reserves the right to remain closed on any day without prior notice.</li>
+                </ol>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 2: STAFF POS & ADMIN TERMINAL (PIN PROTECTED)        -->
+        <!-- ========================================================= -->
+        <section id="view-staff" class="hidden space-y-5">
+
+            <!-- Staff PIN Unlock Screen -->
+            <div id="staff-pin-gate" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-md mx-auto text-center space-y-4 shadow-xl">
+                <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="text-lg font-extrabold text-white">Staff POS / Admin Access</h2>
+                    <p class="text-xs text-slate-400 mt-1">Enter your 4-digit Staff PIN to manage customer washes, points, and redemptions.</p>
+                </div>
+                <form onsubmit="verifyStaffPin(event)" class="space-y-3">
+                    <input id="staff-pin-input" type="password" inputmode="numeric" maxlength="8" required placeholder="Enter Staff PIN (Default: 1234)" class="w-full text-center tracking-widest text-lg font-bold bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-sky-500">
+                    <p id="staff-pin-error" class="hidden text-xs text-rose-400 font-semibold">Incorrect Staff PIN. Try again.</p>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm transition shadow-lg shadow-sky-500/20">
+                        Unlock Staff POS
+                    </button>
+                </form>
+            </div>
+
+            <!-- Staff POS Dashboard -->
+            <div id="staff-pos-dashboard" class="hidden space-y-5">
+
+                <!-- Staff Header Controls -->
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                        <span class="text-xs font-bold text-slate-200">Staff POS Active • 1 Pt = ₹1 Wash • 45d Expiry • Reward Wash 9 AM–5 PM</span>
+                    </div>
+                    <button onclick="lockStaffPos()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-300 border border-slate-700 transition">
+                        Lock POS
+                    </button>
+                </div>
+
+                <!-- Daily Summary Metrics -->
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 text-center">
+                        <p class="text-[11px] uppercase tracking-wider text-slate-400">Members</p>
+                        <p id="stat-total-members" class="text-xl font-extrabold text-white mt-0.5">0</p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 text-center">
+                        <p class="text-[11px] uppercase tracking-wider text-slate-400">Total Washes</p>
+                        <p id="stat-total-washes" class="text-xl font-extrabold text-sky-400 mt-0.5">0</p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 text-center">
+                        <p class="text-[11px] uppercase tracking-wider text-slate-400">Free Washes</p>
+                        <p id="stat-total-redeemed" class="text-xl font-extrabold text-amber-400 mt-0.5">0</p>
+                    </div>
+                </div>
+
+                <!-- Expiring Points Reminder Queue (7-Day Alert Window) -->
+                <div id="expiring-reminders-panel" class="bg-amber-950/20 border border-amber-500/30 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-base">🔔</span>
+                            <div>
+                                <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Expiring Points Alerts (Next 7 Days)</h3>
+                                <p class="text-[11px] text-slate-400">Message customers via WhatsApp or SMS before their points expire</p>
+                            </div>
+                        </div>
+                        <span id="expiring-count-badge" class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/30">0</span>
+                    </div>
+                    <div id="expiring-reminders-list" class="space-y-2">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Customer Search & Quick Registration -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 class="text-base font-bold text-white">Customer Lookup & Wash Terminal</h2>
+                        <button onclick="openNewCustomerModal()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-xs sm:text-sm transition shadow-md shadow-emerald-500/20">
+                            + New Customer
+                        </button>
+                    </div>
+
+                    <div class="relative">
+                        <input id="staff-search-input" oninput="renderStaffCustomerList()" type="text" placeholder="Search by license plate, phone, name, or ID..." class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-10 pr-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/>
+                        </svg>
+                    </div>
+
+                    <!-- Wash Package Selector for Logging Paid Washes -->
+                    <div class="pt-1">
+                        <label for="pos-wash-package" class="block text-xs font-medium text-slate-400 mb-1">Select Vehicle & Wash Service to Log (Awards Loyalty Points valid 45 days):</label>
+                        <select id="pos-wash-package" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500">
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Filtered Customer Cards List -->
+                <div id="staff-customer-list" class="space-y-3">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <!-- Terms & Conditions on Redeeming Points (Staff View) -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-300">📜 Terms & Conditions on Redeeming Points</h3>
+                    <ol class="space-y-1 text-xs text-slate-300 list-decimal list-inside leading-relaxed">
+                        <li>Points expire after <strong>45 days</strong> of points earned.</li>
+                        <li>Points can be redeemed on the <strong>same licence plate</strong> only.</li>
+                        <li>Reward washing time is from <strong>morning 9:00 AM to 5:00 PM</strong>.</li>
+                        <li><strong>Cannot carry forward</strong> rewards on closed days.</li>
+                        <li>Shop can remain <strong>closed on any day</strong>.</li>
+                    </ol>
+                </div>
+
+                <!-- Tariff Chart & Shop Settings -->
+                <details class="bg-slate-900 border border-slate-800 rounded-2xl p-4 group">
+                    <summary class="cursor-pointer font-bold text-sm text-slate-200 flex items-center justify-between list-none">
+                        <span>⚙️ Tariff Matrix, PIN, Shop Status & Settings</span>
+                        <span class="text-xs text-sky-400 group-open:rotate-180 transition-transform">▼</span>
+                    </summary>
+                    <div class="mt-4 pt-4 border-t border-slate-800 space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Car Wash Shop Name</label>
+                                <input id="setting-shop-name" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Staff POS PIN</label>
+                                <input id="setting-staff-pin" type="text" inputmode="numeric" maxlength="8" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Today's Shop Status (No Carry-Forward on Closed Days)</label>
+                                <select id="setting-shop-closed" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                                    <option value="false">Open (Reward Wash 9:00 AM – 5:00 PM)</option>
+                                    <option value="true">Closed Today (No Reward Carry-Forward)</option>
+                                </select>
+                            </div>
+                            <div class="flex items-end">
+                                <label class="flex items-center gap-2 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-slate-200 w-full cursor-pointer">
+                                    <input id="setting-enforce-rules" type="checkbox" class="rounded accent-sky-500 w-4 h-4">
+                                    <span>Strictly block redemption outside 9 AM–5 PM or when Closed</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Live Tariff Matrix Table -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-sky-400 mb-2">Active Vehicle, Wash, Rate (₹) & Loyalty Points Table</label>
+                            <div class="overflow-x-auto rounded-xl border border-slate-800">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="bg-slate-950 text-slate-400 uppercase text-[10px]">
+                                        <tr>
+                                            <th class="px-3 py-2">Vehicle</th>
+                                            <th class="px-3 py-2">Wash</th>
+                                            <th class="px-3 py-2 text-right">Rate (₹)</th>
+                                            <th class="px-3 py-2 text-right">Points Earned</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tariff-table-body" class="divide-y divide-slate-800 bg-slate-900/60">
+                                        <!-- Populated dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                            <button onclick="saveShopSettings()" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs transition">
+                                Save & Sync Settings
+                            </button>
+                            <button onclick="resetDemoData()" class="px-3.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-semibold text-xs transition">
+                                Reset Default Tariff & Demo Data
+                            </button>
+                        </div>
+                    </div>
+                </details>
+            </div>
+        </section>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- MODAL: ADD NEW CUSTOMER                                   -->
+    <!-- ========================================================= -->
+    <div id="modal-new-customer" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-extrabold text-white">Register New Member</h3>
+                <button onclick="closeNewCustomerModal()" class="text-slate-400 hover:text-white p-1">✕</button>
+            </div>
+            <form onsubmit="handleAddCustomer(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Full Name *</label>
+                    <input id="new-cust-name" type="text" required placeholder="e.g. Amit Verma" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">License Plate *</label>
+                        <input id="new-cust-plate" type="text" required placeholder="WB-74-B-4512" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm uppercase font-mono text-white focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Vehicle Category</label>
+                        <select id="new-cust-vehicle" onchange="syncNewCustomerPackageOptions()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500">
+                            <option value="TAXI SMALL">TAXI SMALL</option>
+                            <option value="TAXI BIG">TAXI BIG</option>
+                            <option value="HATCHBACK SEDAN" selected>HATCHBACK SEDAN</option>
+                            <option value="SUV">SUV</option>
+                            <option value="TWO WILLER">TWO WILLER</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Phone Number (For Private Card Login & Alerts) *</label>
+                    <input id="new-cust-phone" type="tel" required placeholder="e.g. 9832012345" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Preferred Wash Package (30-Day Pass)</label>
+                    <select id="new-cust-package" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500">
+                        <!-- Populated dynamically -->
+                    </select>
+                </div>
+                <div class="pt-2 flex gap-2">
+                    <button type="button" onclick="closeNewCustomerModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-sm">Cancel</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm">Save & Sync</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL: ANDROID INSTALLATION GUIDE                         -->
+    <!-- ========================================================= -->
+    <div id="modal-install" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">📱</span>
+                    <h3 class="text-lg font-extrabold text-white">Install on Android</h3>
+                </div>
+                <button onclick="closeInstallModal()" class="text-slate-400 hover:text-white p-1">✕</button>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Install this Car Wash Loyalty App directly onto your Android phone or POS tablet so it works full-screen like a native app:
+            </p>
+            <ol class="space-y-2.5 text-xs sm:text-sm text-slate-300 bg-slate-950 border border-slate-800 rounded-2xl p-4 list-decimal list-inside">
+                <li>Open this page in <strong class="text-white">Google Chrome</strong> on your Android device.</li>
+                <li>Tap the <strong class="text-sky-400">⋮ (Three Dots)</strong> menu in the top-right corner.</li>
+                <li>Tap <strong class="text-emerald-400">"Add to Home screen"</strong> or <strong class="text-emerald-400">"Install app"</strong>.</li>
+                <li>Tap <strong class="text-white">Install</strong> — the AquaShine icon will appear on your Android Home Screen!</li>
+            </ol>
+            <button onclick="closeInstallModal()" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm">Got It</button>
+        </div>
+    </div>
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-banner" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 border border-sky-500/50 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-semibold max-w-[92vw]">
+        <span id="toast-icon" class="text-base">✅</span>
+        <span id="toast-message">Action completed</span>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- APPLICATION LOGIC, 45-DAY EXPIRY & CLOUD SYNC             -->
+    <!-- ========================================================= -->
+    <script>
+        /**
+         * 1. Dynamic Android PWA Web App Manifest
+         */
+        (function injectAndroidManifest() {
+            try {
+                const manifest = {
+                    name: "AquaShine Car Wash Loyalty",
+                    short_name: "AquaShine",
+                    start_url: ".",
+                    display: "standalone",
+                    background_color: "#020617",
+                    theme_color: "#0f172a",
+                    orientation: "portrait",
+                    icons: [
+                        {
+                            src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='40' fill='%230284c7'/><path d='M42 118l16-40a16 16 0 0115-10h46a16 16 0 0115 10l16 40H42z' fill='white'/><circle cx='68' cy='128' r='12' fill='%230f172a'/><circle cx='124' cy='128' r='12' fill='%230f172a'/></svg>",
+                            sizes: "192x192",
+                            type: "image/svg+xml"
+                        }
+                    ]
+                };
+                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+                const manifestURL = URL.createObjectURL(blob);
+                const link = document.createElement('link');
+                link.rel = 'manifest';
+                link.href = manifestURL;
+                document.head.appendChild(link);
+            } catch (e) {
+                console.warn("Manifest setup skipped:", e);
+            }
+        })();
+
+        /**
+         * 2. Constants & Exact Tariff Matrix
+         */
+        const STORAGE_KEY = 'aquashine_loyalty_v6';
+        const CLOUD_API_URL = 'https://kvdb.io/A2k9LmP7xQ4vR8wN3zT6yB/aquashine_cloud_v6';
+        const PACKAGE_VALIDITY_DAYS = 30;
+        const POINTS_EXPIRY_DAYS = 45;
+
+        const TARIFF_MATRIX = [
+            { id: 'TS_BASIC', vehicle: 'TAXI SMALL', wash: 'BASIC WASH', rate: 200, points: 30 },
+            { id: 'TS_PREM', vehicle: 'TAXI SMALL', wash: 'PREMIUM WASH', rate: 250, points: 37.5 },
+            { id: 'TB_BASIC', vehicle: 'TAXI BIG', wash: 'BASIC WASH', rate: 250, points: 37.5 },
+            { id: 'TB_PREM', vehicle: 'TAXI BIG', wash: 'PREMIUM WASH', rate: 300, points: 45 },
+            { id: 'HS_FULL', vehicle: 'HATCHBACK SEDAN', wash: 'FULL WASH', rate: 300, points: 45 },
+            { id: 'HS_OUTER', vehicle: 'HATCHBACK SEDAN', wash: 'OUTER WASH', rate: 200, points: 30 },
+            { id: 'HS_PREM_POL', vehicle: 'HATCHBACK SEDAN', wash: 'PREMIUM WASH WITH OUTER POLISH', rate: 500, points: 75 },
+            { id: 'SUV_FULL', vehicle: 'SUV', wash: 'FULL WASH', rate: 350, points: 52.5 },
+            { id: 'SUV_OUTER', vehicle: 'SUV', wash: 'OUTER WASH', rate: 200, points: 30 },
+            { id: 'SUV_PREM_POL', vehicle: 'SUV', wash: 'PREMIUM WASH WITH OUTER POLISH', rate: 550, points: 82.5 },
+            { id: 'TW_BASIC', vehicle: 'TWO WILLER', wash: 'BASIC WASH', rate: 100, points: 15 },
+            { id: 'TW_WASH_POL', vehicle: 'TWO WILLER', wash: 'WASH AND POLISH', rate: 150, points: 22.5 }
+        ];
+
+        function formatPts(val) {
+            const num = Number(val) || 0;
+            return Number.isInteger(num) ? String(num) : num.toFixed(1).replace(/\.0$/, '');
+        }
+
+        function formatTariffLabel(item) {
+            return `${item.vehicle} — ${item.wash} (₹${item.rate} • +${formatPts(item.points)} pts)`;
+        }
+
+        function getTodayIso() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function addDaysIso(isoDateStr, days) {
+            const base = isoDateStr ? new Date(isoDateStr + 'T00:00:00') : new Date();
+            base.setDate(base.getDate() + days);
+            return base.toISOString().split('T')[0];
+        }
+
+        function getDaysRemaining(expiryIsoStr) {
+            if (!expiryIsoStr) return 0;
+            const today = new Date(getTodayIso() + 'T00:00:00');
+            const expiry = new Date(expiryIsoStr + 'T00:00:00');
+            return Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
+        }
+
+        function formatIsoToDisplay(isoStr) {
+            if (!isoStr) return '--';
+            const d = new Date(isoStr + 'T00:00:00');
+            if (isNaN(d.getTime())) return isoStr;
+            return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        function isWithinRewardHours() {
+            const now = new Date();
+            const currentMinutes = now.getHours() * 60 + now.getMinutes();
+            const startMinutes = 9 * 60;  // 9:00 AM
+            const endMinutes = 17 * 60;   // 5:00 PM
+            return currentMinutes >= startMinutes && currentMinutes <= endMinutes;
+        }
+
+        /**
+         * 3. 45-Day Point Batches (FIFO Expiration & Deduction)
+         */
+        function normalizePointBatches(customer) {
+            const todayIso = getTodayIso();
+
+            if (!Array.isArray(customer.pointBatches)) {
+                const legacyPts = Number(customer.points) || 0;
+                if (legacyPts > 0) {
+                    const earnedDate = customer.packagePurchaseDate || todayIso;
+                    customer.pointBatches = [{
+                        id: 'PB-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                        earnedDate: earnedDate,
+                        expiryDate: addDaysIso(earnedDate, POINTS_EXPIRY_DAYS),
+                        original: legacyPts,
+                        remaining: legacyPts
+                    }];
+                } else {
+                    customer.pointBatches = [];
+                }
+            }
+
+            customer.pointBatches.forEach(b => {
+                if (!b.expiryDate && b.earnedDate) {
+                    b.expiryDate = addDaysIso(b.earnedDate, POINTS_EXPIRY_DAYS);
+                }
+            });
+
+            const activeBatches = customer.pointBatches.filter(b =>
+                Number(b.remaining) > 0 && getDaysRemaining(b.expiryDate) >= 0
+            );
+
+            activeBatches.sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
+            customer.pointBatches = activeBatches;
+
+            const activeTotal = activeBatches.reduce((sum, b) => sum + Number(b.remaining), 0);
+            customer.points = Math.round(activeTotal * 10) / 10;
+            return customer.points;
+        }
+
+        function awardPointBatch(customer, pointsEarned, earnedDateIso) {
+            const pts = Math.round((Number(pointsEarned) || 0) * 10) / 10;
+            if (pts <= 0) return;
+            normalizePointBatches(customer);
+            const earnedDate = earnedDateIso || getTodayIso();
+            customer.pointBatches.push({
+                id: 'PB-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                earnedDate: earnedDate,
+                expiryDate: addDaysIso(earnedDate, POINTS_EXPIRY_DAYS),
+                original: pts,
+                remaining: pts
+            });
+            normalizePointBatches(customer);
+        }
+
+        function deductPointsFIFO(customer, pointsToDeduct) {
+            normalizePointBatches(customer);
+            let remainingToSpend = Math.round((Number(pointsToDeduct) || 0) * 10) / 10;
+            if (customer.points < remainingToSpend) return false;
+
+            for (const batch of customer.pointBatches) {
+                if (remainingToSpend <= 0) break;
+                const available = Number(batch.remaining);
+                if (available <= remainingToSpend) {
+                    remainingToSpend = Math.round((remainingToSpend - available) * 10) / 10;
+                    batch.remaining = 0;
+                } else {
+                    batch.remaining = Math.round((available - remainingToSpend) * 10) / 10;
+                    remainingToSpend = 0;
+                }
+            }
+            normalizePointBatches(customer);
+            return true;
+        }
+
+        function getActivePointBatches(customer) {
+            normalizePointBatches(customer);
+            return customer.pointBatches;
+        }
+
+        function createDefaultState() {
+            const today = getTodayIso();
+            const fourDaysAgo = addDaysIso(today, -4);
+            const fortyOneDaysAgo = addDaysIso(today, -41);
+            const validUntil = addDaysIso(today, PACKAGE_VALIDITY_DAYS);
+
+            return {
+                updatedAt: Date.now(),
+                settings: {
+                    shopName: 'AquaShine Car Wash',
+                    staffPin: '1234',
+                    shopClosedToday: false,
+                    enforceRedemptionRules: false,
+                    tariff: JSON.parse(JSON.stringify(TARIFF_MATRIX))
+                },
+                customers: [
+                    {
+                        id: 'CW-1001',
+                        name: 'Rahul Sharma',
+                        phone: '9876543210',
+                        plate: 'WB-74-A-1234',
+                        vehicleType: 'SUV',
+                        selectedTariffId: 'SUV_FULL',
+                        packagePurchaseDate: today,
+                        packageExpiryDate: validUntil,
+                        points: 225,
+                        pointBatches: [
+                            { id: 'PB-INIT-1', earnedDate: fortyOneDaysAgo, expiryDate: addDaysIso(fortyOneDaysAgo, POINTS_EXPIRY_DAYS), original: 82.5, remaining: 82.5 },
+                            { id: 'PB-INIT-2', earnedDate: fourDaysAgo, expiryDate: addDaysIso(fourDaysAgo, POINTS_EXPIRY_DAYS), original: 142.5, remaining: 142.5 }
+                        ],
+                        totalWashes: 4,
+                        freeWashesRedeemed: 0,
+                        history: [
+                            { date: formatIsoToDisplay(today), service: 'SUV — PREMIUM WASH WITH OUTER POLISH (₹550)', pointsChange: '+82.5 pts (Exp: ' + formatIsoToDisplay(addDaysIso(today, 45)) + ')', type: 'wash' },
+                            { date: formatIsoToDisplay(fourDaysAgo), service: 'SUV — FULL WASH (₹350)', pointsChange: '+52.5 pts', type: 'wash' }
+                        ]
+                    },
+                    {
+                        id: 'CW-1002',
+                        name: 'Priya Das',
+                        phone: '9832054321',
+                        plate: 'WB-74-B-5678',
+                        vehicleType: 'HATCHBACK SEDAN',
+                        selectedTariffId: 'HS_FULL',
+                        packagePurchaseDate: today,
+                        packageExpiryDate: validUntil,
+                        points: 315,
+                        pointBatches: [
+                            { id: 'PB-INIT-3', earnedDate: fourDaysAgo, expiryDate: addDaysIso(fourDaysAgo, POINTS_EXPIRY_DAYS), original: 315, remaining: 315 }
+                        ],
+                        totalWashes: 5,
+                        freeWashesRedeemed: 1,
+                        history: [
+                            { date: formatIsoToDisplay(today), service: 'HATCHBACK SEDAN — PREMIUM WASH WITH OUTER POLISH (₹500)', pointsChange: '+75 pts', type: 'wash' }
+                        ]
+                    },
+                    {
+                        id: 'CW-1003',
+                        name: 'Suresh Rai',
+                        phone: '9733098765',
+                        plate: 'WB-73-T-9012',
+                        vehicleType: 'TAXI SMALL',
+                        selectedTariffId: 'TS_BASIC',
+                        packagePurchaseDate: today,
+                        packageExpiryDate: validUntil,
+                        points: 112.5,
+                        pointBatches: [
+                            { id: 'PB-INIT-4', earnedDate: today, expiryDate: addDaysIso(today, POINTS_EXPIRY_DAYS), original: 112.5, remaining: 112.5 }
+                        ],
+                        totalWashes: 3,
+                        freeWashesRedeemed: 0,
+                        history: [
+                            { date: formatIsoToDisplay(today), service: 'TAXI SMALL — PREMIUM WASH (₹250)', pointsChange: '+37.5 pts', type: 'wash' }
+                        ]
+                    }
+                ]
+            };
+        }
+
+        function loadLocalState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return createDefaultState();
+                const parsed = JSON.parse(raw);
+                if (!parsed || !Array.isArray(parsed.customers)) return createDefaultState();
+                if (!parsed.settings) parsed.settings = {};
+                if (!Array.isArray(parsed.settings.tariff) || parsed.settings.tariff.length === 0) {
+                    parsed.settings.tariff = JSON.parse(JSON.stringify(TARIFF_MATRIX));
+                }
+                if (!parsed.settings.staffPin) parsed.settings.staffPin = '1234';
+                parsed.customers.forEach(c => normalizePointBatches(c));
+                return parsed;
+            } catch (e) {
+                return createDefaultState();
+            }
+        }
+
+        let appState = loadLocalState();
+        let activeCustomerId = null;
+        let isStaffUnlocked = false;
+        let currentMode = 'customer';
+
+        function setCloudBadge(status, label) {
+            const badge = document.getElementById('cloud-status-badge');
+            const text = document.getElementById('cloud-status-text');
+            if (!badge || !text) return;
+            text.textContent = label;
+            if (status === 'syncing') {
+                badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30';
+            } else if (status === 'offline') {
+                badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+            } else {
+                badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            }
+        }
+
+        async function saveState() {
+            appState.customers.forEach(c => normalizePointBatches(c));
+            appState.updatedAt = Date.now();
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error("Local save failed:", e);
+            }
+            setCloudBadge('syncing', 'Syncing...');
+            try {
+                const res = await fetch(CLOUD_API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(appState)
+                });
+                if (res.ok) {
+                    setCloudBadge('synced', 'Cloud Synced');
+                } else {
+                    setCloudBadge('offline', 'Saved Locally');
+                }
+            } catch (e) {
+                setCloudBadge('offline', 'Offline Saved');
+            }
+        }
+
+        async function pullFromCloud(silent = true) {
+            try {
+                const res = await fetch(CLOUD_API_URL, { cache: 'no-store' });
+                if (!res.ok) return;
+                const remoteData = await res.json();
+                if (remoteData && Array.isArray(remoteData.customers)) {
+                    if ((remoteData.updatedAt || 0) > (appState.updatedAt || 0)) {
+                        if (!remoteData.settings) remoteData.settings = {};
+                        if (!Array.isArray(remoteData.settings.tariff) || remoteData.settings.tariff.length === 0) {
+                            remoteData.settings.tariff = JSON.parse(JSON.stringify(TARIFF_MATRIX));
+                        }
+                        remoteData.customers.forEach(c => normalizePointBatches(c));
+                        appState = remoteData;
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                        refreshAllViews();
+                        if (!silent) showToast('Synced latest records from cloud', '☁️');
+                    }
+                    setCloudBadge('synced', 'Cloud Synced');
+                }
+            } catch (e) {
+                setCloudBadge('offline', 'Offline Mode');
+            }
+        }
+
+        /**
+         * 4. Navigation & Private Customer Lookup
+         */
+        window.switchMode = function(mode) {
+            currentMode = mode;
+            const viewCustomer = document.getElementById('view-customer');
+            const viewStaff = document.getElementById('view-staff');
+            const tabCustomer = document.getElementById('tab-customer');
+            const tabStaff = document.getElementById('tab-staff');
+
+            if (mode === 'customer') {
+                viewCustomer.classList.remove('hidden');
+                viewStaff.classList.add('hidden');
+                tabCustomer.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-sky-500 text-white shadow';
+                tabStaff.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white flex items-center justify-center gap-1.5';
+                renderCustomerCard();
+            } else {
+                viewCustomer.classList.add('hidden');
+                viewStaff.classList.remove('hidden');
+                tabStaff.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-sky-500 text-white shadow flex items-center justify-center gap-1.5';
+                tabCustomer.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+                updateStaffAuthUI();
+            }
+        };
+
+        window.lookupPrivateCustomerPass = function(event) {
+            if (event) event.preventDefault();
+            const inputEl = document.getElementById('private-lookup-input');
+            const errorEl = document.getElementById('private-lookup-error');
+            const rawQuery = (inputEl.value || '').trim().toLowerCase();
+            const digitsOnly = rawQuery.replace(/\D/g, '');
+            const alphaNumOnly = rawQuery.replace(/[^a-z0-9]/g, '');
+
+            if (!rawQuery) return;
+
+            const matched = appState.customers.find(c => {
+                const cPhoneDigits = (c.phone || '').replace(/\D/g, '');
+                const cPlateClean = (c.plate || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                const cIdClean = (c.id || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+                const phoneMatch = digitsOnly.length >= 6 && cPhoneDigits.endsWith(digitsOnly);
+                const plateMatch = alphaNumOnly.length >= 4 && cPlateClean === alphaNumOnly;
+                const idMatch = alphaNumOnly.length >= 4 && cIdClean === alphaNumOnly;
+                return phoneMatch || plateMatch || idMatch;
+            });
+
+            if (matched) {
+                activeCustomerId = matched.id;
+                errorEl.classList.add('hidden');
+                renderCustomerCard();
+                showToast(`Welcome back, ${matched.name}!`, '👋');
+            } else {
+                errorEl.classList.remove('hidden');
+            }
+        };
+
+        window.lockCustomerPass = function() {
+            activeCustomerId = null;
+            document.getElementById('private-lookup-input').value = '';
+            document.getElementById('private-lookup-error').classList.add('hidden');
+            renderCustomerCard();
+        };
+
+        /**
+         * 5. Staff PIN Verification
+         */
+        window.verifyStaffPin = function(event) {
+            if (event) event.preventDefault();
+            const pinInput = document.getElementById('staff-pin-input');
+            const errorEl = document.getElementById('staff-pin-error');
+            const expectedPin = appState.settings.staffPin || '1234';
+
+            if ((pinInput.value || '').trim() === expectedPin) {
+                isStaffUnlocked = true;
+                pinInput.value = '';
+                errorEl.classList.add('hidden');
+                updateStaffAuthUI();
+                showToast('Staff POS Unlocked', '🔓');
+            } else {
+                errorEl.classList.remove('hidden');
+            }
+        };
+
+        window.lockStaffPos = function() {
+            isStaffUnlocked = false;
+            updateStaffAuthUI();
+            showToast('Staff POS Locked', '🔒');
+        };
+
+        function updateStaffAuthUI() {
+            const gate = document.getElementById('staff-pin-gate');
+            const dashboard = document.getElementById('staff-pos-dashboard');
+            const lockIcon = document.getElementById('staff-lock-icon');
+
+            if (isStaffUnlocked) {
+                gate.classList.add('hidden');
+                dashboard.classList.remove('hidden');
+                if (lockIcon) lockIcon.classList.add('hidden');
+                renderStaffPos();
+            } else {
+                gate.classList.remove('hidden');
+                dashboard.classList.add('hidden');
+                if (lockIcon) lockIcon.classList.remove('hidden');
+            }
+        }
+
+        /**
+         * 6. Customer Loyalty Card Rendering
+         */
+        window.renderCustomerCard = function() {
+            const headerShop = document.getElementById('header-shop-name');
+            const headerSub = document.getElementById('header-promo-subtitle');
+            if (headerShop) headerShop.textContent = appState.settings.shopName || 'AquaShine Car Wash';
+            if (headerSub) headerSub.textContent = `1 Pt = ₹1 Wash • Points valid 45 days • Reward Wash 9 AM–5 PM`;
+
+            const shopBadge = document.getElementById('customer-shop-open-badge');
+            if (shopBadge) {
+                if (appState.settings.shopClosedToday) {
+                    shopBadge.textContent = 'Closed Today';
+                    shopBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30';
+                } else {
+                    shopBadge.textContent = 'Reward Wash: 9 AM – 5 PM';
+                    shopBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                }
+            }
+
+            const lookupBox = document.getElementById('customer-lookup-box');
+            const passWrapper = document.getElementById('customer-pass-wrapper');
+
+            if (!activeCustomerId) {
+                lookupBox.classList.remove('hidden');
+                passWrapper.classList.add('hidden');
+                return;
+            }
+
+            const customer = appState.customers.find(c => c.id === activeCustomerId);
+            if (!customer) {
+                activeCustomerId = null;
+                lookupBox.classList.remove('hidden');
+                passWrapper.classList.add('hidden');
+                return;
+            }
+
+            normalizePointBatches(customer);
+            lookupBox.classList.add('hidden');
+            passWrapper.classList.remove('hidden');
+
+            const tariffList = appState.settings.tariff || TARIFF_MATRIX;
+            const isTaxiCustomer = (customer.vehicleType || '').toUpperCase().startsWith('TAXI');
+            const customerVisibleTariffs = isTaxiCustomer
+                ? tariffList
+                : tariffList.filter(t => !t.vehicle.toUpperCase().startsWith('TAXI'));
+
+            const selectedTariff = customerVisibleTariffs.find(t => t.id === customer.selectedTariffId)
+                || customerVisibleTariffs.find(t => t.vehicle === customer.vehicleType)
+                || customerVisibleTariffs[0]
+                || tariffList[0];
+
+            const activePts = Number(customer.points) || 0;
+            const targetRate = selectedTariff ? selectedTariff.rate : 200;
+
+            let tier = 'SILVER MEMBER';
+            if (customer.totalWashes >= 10) tier = 'PLATINUM VIP';
+            else if (customer.totalWashes >= 4) tier = 'GOLD MEMBER';
+
+            document.getElementById('card-tier-badge').textContent = tier;
+            document.getElementById('card-member-id').textContent = `ID: ${customer.id}`;
+            document.getElementById('card-customer-name').textContent = customer.name;
+            document.getElementById('card-vehicle-plate').textContent = customer.plate;
+            document.getElementById('card-vehicle-type').textContent = customer.vehicleType;
+            document.getElementById('card-points-balance').textContent = formatPts(activePts);
+            document.getElementById('card-points-rupees').textContent = formatPts(activePts);
+            document.getElementById('card-total-washes').textContent = customer.totalWashes || 0;
+            document.getElementById('card-free-redeemed').textContent = customer.freeWashesRedeemed || 0;
+
+            // Next 45-Day Points Expiry Info
+            const nextExpiryEl = document.getElementById('card-next-expiry-text');
+            if (customer.pointBatches.length > 0) {
+                const soonest = customer.pointBatches[0];
+                const expDays = getDaysRemaining(soonest.expiryDate);
+                nextExpiryEl.textContent = expDays <= 0
+                    ? `${formatPts(soonest.remaining)} pts expire TODAY (${formatIsoToDisplay(soonest.expiryDate)})`
+                    : `${formatPts(soonest.remaining)} pts expire in ${expDays}d (${formatIsoToDisplay(soonest.expiryDate)})`;
+            } else {
+                nextExpiryEl.textContent = 'No active points yet';
+            }
+
+            // 30-Day Preferred Package Info
+            const purchaseIso = customer.packagePurchaseDate || getTodayIso();
+            const expiryIso = customer.packageExpiryDate || addDaysIso(purchaseIso, PACKAGE_VALIDITY_DAYS);
+            const daysLeft = getDaysRemaining(expiryIso);
+
+            document.getElementById('card-selected-package').textContent = selectedTariff
+                ? `${selectedTariff.vehicle} — ${selectedTariff.wash} (₹${selectedTariff.rate} • +${formatPts(selectedTariff.points)} pts)`
+                : 'Standard Wash';
+            document.getElementById('card-purchase-date').textContent = formatIsoToDisplay(purchaseIso);
+            document.getElementById('card-expiry-date').textContent = formatIsoToDisplay(expiryIso);
+
+            const expiryBadge = document.getElementById('card-expiry-badge');
+            if (daysLeft < 0) {
+                expiryBadge.textContent = `EXPIRED (${Math.abs(daysLeft)}d ago)`;
+                expiryBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30';
+            } else if (daysLeft === 0) {
+                expiryBadge.textContent = 'Expires Today!';
+                expiryBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+            } else {
+                expiryBadge.textContent = `${daysLeft} days left`;
+                expiryBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+            }
+
+            // Populate customer's preferred package selector
+            const pkgSelect = document.getElementById('customer-package-select');
+            if (pkgSelect) {
+                pkgSelect.innerHTML = customerVisibleTariffs.map(t =>
+                    `<option value="${t.id}" ${t.id === (selectedTariff && selectedTariff.id) ? 'selected' : ''}>${formatTariffLabel(t)}</option>`
+                ).join('');
+            }
+
+            // Progress toward preferred wash rate (1 Point = ₹1)
+            const pct = Math.min(100, Math.round((activePts / targetRate) * 100));
+            const cardContainer = document.getElementById('loyalty-card-container');
+            const progressText = document.getElementById('card-progress-text');
+            const progressPercent = document.getElementById('card-progress-percent');
+            const progressBar = document.getElementById('card-points-progress-bar');
+
+            progressPercent.textContent = `${formatPts(activePts)} / ${targetRate} pts (${pct}%)`;
+            progressBar.style.width = `${pct}%`;
+
+            const eligibleWashes = customerVisibleTariffs.filter(t => activePts >= t.rate);
+            const eligibleListEl = document.getElementById('customer-eligible-washes-list');
+
+            if (eligibleWashes.length > 0) {
+                cardContainer.classList.add('free-wash-ready');
+                progressText.innerHTML = `<span class="text-emerald-400 font-extrabold">🎉 Qualified! Redeem 9 AM–5 PM on plate ${escapeHtml(customer.plate)}</span>`;
+                eligibleListEl.innerHTML = eligibleWashes.map(w => `
+                    <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold">
+                        ✓ ${escapeHtml(w.vehicle)} • ${escapeHtml(w.wash)} (${w.rate} pts)
+                    </span>
+                `).join('');
+            } else {
+                cardContainer.classList.remove('free-wash-ready');
+                const minRate = Math.min(...customerVisibleTariffs.map(t => t.rate));
+                const needed = Math.max(0, Math.round((minRate - activePts) * 10) / 10);
+                progressText.textContent = `Earn ${formatPts(needed)} more pts to unlock your first FREE wash (starts at ${minRate} pts)!`;
+                eligibleListEl.innerHTML = `<span class="text-xs text-slate-400">No washes unlocked yet — keep earning points on every wash!</span>`;
+            }
+
+            // Render QR Code
+            const qrContainer = document.getElementById('customer-qrcode');
+            qrContainer.innerHTML = '';
+            try {
+                new QRCode(qrContainer, {
+                    text: `${window.location.origin}${window.location.pathname}?pass=${encodeURIComponent(customer.id)}`,
+                    width: 84,
+                    height: 84,
+                    colorDark: "#020617",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            } catch (e) {
+                qrContainer.innerHTML = `<div class="w-20 h-20 flex items-center justify-center text-[10px] font-mono text-slate-900 font-bold text-center">${customer.id}</div>`;
+            }
+
+            // Render Activity History
+            const historyList = document.getElementById('customer-history-list');
+            if (!customer.history || customer.history.length === 0) {
+                historyList.innerHTML = `<p class="text-xs text-slate-500">No washes logged yet.</p>`;
+            } else {
+                historyList.innerHTML = customer.history.slice(0, 10).map(item => `
+                    <div class="flex items-center justify-between gap-2 bg-slate-950/70 border border-slate-800/80 rounded-xl px-3.5 py-2.5">
+                        <div>
+                            <p class="text-xs sm:text-sm font-semibold text-white">${escapeHtml(item.service)}</p>
+                            <p class="text-[11px] text-slate-400">${escapeHtml(item.date)}</p>
+                        </div>
+                        <span class="text-xs font-bold shrink-0 ${item.type === 'redeem' ? 'text-amber-400' : 'text-emerald-400'}">
+                            ${escapeHtml(item.pointsChange)}
+                        </span>
+                    </div>
+                `).join('');
+            }
+        };
+
+        window.customerSelectPackage = function(tariffId) {
+            if (!activeCustomerId) return;
+            const customer = appState.customers.find(c => c.id === activeCustomerId);
+            if (!customer) return;
+
+            const tariffList = appState.settings.tariff || TARIFF_MATRIX;
+            const chosen = tariffList.find(t => t.id === tariffId);
+            if (!chosen) return;
+
+            const today = getTodayIso();
+            customer.selectedTariffId = chosen.id;
+            customer.vehicleType = chosen.vehicle;
+            customer.packagePurchaseDate = today;
+            customer.packageExpiryDate = addDaysIso(today, PACKAGE_VALIDITY_DAYS);
+            customer.history.unshift({
+                date: formatIsoToDisplay(today),
+                service: `Selected Package: ${chosen.vehicle} — ${chosen.wash} (Valid 30d)`,
+                pointsChange: `₹${chosen.rate}`,
+                type: 'package'
+            });
+
+            saveState();
+            renderCustomerCard();
+            showToast(`Preferred wash set to ${chosen.vehicle} — ${chosen.wash}`, '🗓️');
+        };
+
+        /**
+         * 7. Staff POS Rendering & Actions
+         */
+        window.renderStaffPos = function() {
+            const membersEl = document.getElementById('stat-total-members');
+            const washesEl = document.getElementById('stat-total-washes');
+            const redeemedEl = document.getElementById('stat-total-redeemed');
+
+            if (membersEl) membersEl.textContent = appState.customers.length;
+            if (washesEl) washesEl.textContent = appState.customers.reduce((acc, c) => acc + (c.totalWashes || 0), 0);
+            if (redeemedEl) redeemedEl.textContent = appState.customers.reduce((acc, c) => acc + (c.freeWashesRedeemed || 0), 0);
+
+            // Populate Expiring Points Alerts (Next 7 Days)
+            const remindersListEl = document.getElementById('expiring-reminders-list');
+            const expiringBadgeEl = document.getElementById('expiring-count-badge');
+            if (remindersListEl && expiringBadgeEl) {
+                const expiringCustomers = appState.customers
+                    .map(c => {
+                        const batches = getActivePointBatches(c);
+                        if (batches.length === 0) return null;
+                        const nextBatch = batches[0];
+                        const daysLeft = getDaysRemaining(nextBatch.expiryDate);
+                        if (daysLeft > 7) return null;
+                        return { customer: c, nextBatch, daysLeft };
+                    })
+                    .filter(Boolean)
+                    .sort((a, b) => a.daysLeft - b.daysLeft);
+
+                expiringBadgeEl.textContent = expiringCustomers.length;
+
+                if (expiringCustomers.length === 0) {
+                    remindersListEl.innerHTML = `<p class="text-xs text-slate-400 bg-slate-900/70 border border-slate-800 rounded-xl px-3 py-2.5">No customer points expiring within the next 7 days.</p>`;
+                } else {
+                    remindersListEl.innerHTML = expiringCustomers.map(({ customer, nextBatch, daysLeft }) => {
+                        const urgencyText = daysLeft <= 0 ? 'Expires TODAY' : `Expires in ${daysLeft}d (${formatIsoToDisplay(nextBatch.expiryDate)})`;
+                        return `
+                            <div class="bg-slate-900/90 border border-amber-500/25 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                                <div>
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="font-bold text-white text-sm">${escapeHtml(customer.name)}</span>
+                                        <span class="text-[11px] font-mono text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded">${escapeHtml(customer.plate)}</span>
+                                        <span class="text-[11px] text-slate-400">${escapeHtml(customer.phone)}</span>
+                                    </div>
+                                    <p class="text-xs text-amber-300 mt-0.5 font-semibold">
+                                        ⏳ ${formatPts(nextBatch.remaining)} pts (${urgencyText}) • Total Active: ${formatPts(customer.points)} pts
+                                    </p>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button onclick="sendExpiryReminder('${customer.id}', 'whatsapp')" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-sm">
+                                        WhatsApp
+                                    </button>
+                                    <button onclick="sendExpiryReminder('${customer.id}', 'sms')" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition shadow-sm">
+                                        SMS
+                                    </button>
+                                    <button onclick="copyExpiryReminderText('${customer.id}')" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition" title="Copy Message">
+                                        Copy
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+
+            // Populate Wash Package dropdown for logging washes
+            const posPkgSelect = document.getElementById('pos-wash-package');
+            const tariffList = appState.settings.tariff || TARIFF_MATRIX;
+            if (posPkgSelect) {
+                const prevVal = posPkgSelect.value;
+                posPkgSelect.innerHTML = tariffList.map(t =>
+                    `<option value="${t.id}">${formatTariffLabel(t)}</option>`
+                ).join('');
+                if (prevVal && tariffList.some(t => t.id === prevVal)) {
+                    posPkgSelect.value = prevVal;
+                }
+            }
+
+            // Populate Shop Settings & Tariff Table
+            const shopInput = document.getElementById('setting-shop-name');
+            const pinInput = document.getElementById('setting-staff-pin');
+            const closedSelect = document.getElementById('setting-shop-closed');
+            const enforceCheck = document.getElementById('setting-enforce-rules');
+            const tariffBody = document.getElementById('tariff-table-body');
+
+            if (shopInput) shopInput.value = appState.settings.shopName || 'AquaShine Car Wash';
+            if (pinInput) pinInput.value = appState.settings.staffPin || '1234';
+            if (closedSelect) closedSelect.value = String(Boolean(appState.settings.shopClosedToday));
+            if (enforceCheck) enforceCheck.checked = Boolean(appState.settings.enforceRedemptionRules);
+
+            if (tariffBody) {
+                tariffBody.innerHTML = tariffList.map(t => `
+                    <tr>
+                        <td class="px-3 py-2 font-semibold text-white">${escapeHtml(t.vehicle)}</td>
+                        <td class="px-3 py-2 text-slate-300">${escapeHtml(t.wash)}</td>
+                        <td class="px-3 py-2 text-right font-mono text-amber-300">₹${t.rate}</td>
+                        <td class="px-3 py-2 text-right font-mono font-bold text-emerald-400">+${formatPts(t.points)}</td>
+                    </tr>
+                `).join('');
+            }
+
+            renderStaffCustomerList();
+        };
+
+        window.renderStaffCustomerList = function() {
+            const listContainer = document.getElementById('staff-customer-list');
+            if (!listContainer) return;
+
+            const query = (document.getElementById('staff-search-input')?.value || '').trim().toLowerCase();
+            const tariffList = appState.settings.tariff || TARIFF_MATRIX;
+
+            const filtered = appState.customers.filter(c =>
+                c.name.toLowerCase().includes(query) ||
+                c.plate.toLowerCase().includes(query) ||
+                c.phone.toLowerCase().includes(query) ||
+                c.id.toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-sm">
+                        No matching members found. Tap <strong class="text-emerald-400">+ New Customer</strong> to register them.
+                    </div>
+                `;
+                return;
+            }
+
+            listContainer.innerHTML = filtered.map(c => {
+                normalizePointBatches(c);
+                const activePts = Number(c.points) || 0;
+                const eligibleWashes = tariffList.filter(t => activePts >= t.rate);
+                const canRedeemAny = eligibleWashes.length > 0;
+
+                const soonestBatch = c.pointBatches[0];
+                const ptsExpiryInfo = soonestBatch
+                    ? `Next expiry: ${formatPts(soonestBatch.remaining)} pts on ${formatIsoToDisplay(soonestBatch.expiryDate)} (${getDaysRemaining(soonestBatch.expiryDate)}d)`
+                    : 'No active points';
+
+                const redeemableOptionsHtml = eligibleWashes.map(w =>
+                    `<option value="${w.id}">${w.vehicle} — ${w.wash} (Cost: ${w.rate} pts / ₹${w.rate})</option>`
+                ).join('');
+
+                return `
+                    <div class="bg-slate-900 border ${canRedeemAny ? 'border-emerald-500/40' : 'border-slate-800'} rounded-2xl p-4 space-y-3 shadow-md">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h4 class="font-bold text-white text-base">${escapeHtml(c.name)}</h4>
+                                    <span class="font-mono text-xs font-bold bg-slate-950 text-amber-300 border border-slate-700 px-2 py-0.5 rounded">${escapeHtml(c.plate)}</span>
+                                    <span class="text-xs text-slate-400">${escapeHtml(c.vehicleType)} • ${escapeHtml(c.phone)}</span>
+                                </div>
+                                <p class="text-[11px] text-amber-300/90 mt-1">⏳ ${ptsExpiryInfo}</p>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="text-base font-extrabold text-emerald-400 block">${formatPts(activePts)} Pts</span>
+                                <span class="text-[11px] text-slate-400">Worth ₹${formatPts(activePts)}</span>
+                            </div>
+                        </div>
+
+                        <!-- Action Row 1: Log Paid Wash & Earn Points -->
+                        <div class="flex flex-col sm:flex-row gap-2 pt-1">
+                            <button onclick="logPaidWash('${c.id}')" class="flex-1 py-2.5 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-white font-bold text-xs sm:text-sm transition shadow-sm">
+                                + Log Selected Wash & Award Points
+                            </button>
+                        </div>
+
+                        <!-- Action Row 2: Redeem Free Wash (Points Equal to Wash Rate) -->
+                        ${canRedeemAny ? `
+                            <div class="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-3 space-y-2">
+                                <div class="flex items-center justify-between gap-2 flex-wrap">
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                                        🎁 Redeem Reward Wash (Plate: ${escapeHtml(c.plate)} • 9 AM–5 PM)
+                                    </label>
+                                </div>
+                                <div class="flex flex-col sm:flex-row gap-2">
+                                    <select id="redeem-select-${c.id}" class="flex-1 bg-slate-950 border border-emerald-500/40 rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
+                                        ${redeemableOptionsHtml}
+                                    </select>
+                                    <button onclick="redeemWashWithPoints('${c.id}')" class="py-2 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition shrink-0">
+                                        Redeem Free Wash
+                                    </button>
+                                </div>
+                            </div>
+                        ` : `
+                            <div class="text-xs text-slate-400 bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2">
+                                Needs at least <strong class="text-slate-200">100 pts</strong> (₹100 wash) to redeem a free wash.
+                            </div>
+                        `}
+
+                        <!-- Customer Messaging & Pass Link Row -->
+                        <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                            <span class="text-[11px] text-slate-400">Private Pass & Alerts:</span>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <button onclick="sendExpiryReminder('${c.id}', 'whatsapp')" class="text-xs bg-emerald-950/70 hover:bg-emerald-900/70 text-emerald-300 border border-emerald-500/30 px-2.5 py-1.5 rounded-lg font-semibold transition">
+                                    💬 WhatsApp Alert
+                                </button>
+                                <button onclick="sendExpiryReminder('${c.id}', 'sms')" class="text-xs bg-sky-950/70 hover:bg-sky-900/70 text-sky-300 border border-sky-500/30 px-2.5 py-1.5 rounded-lg font-semibold transition">
+                                    ✉️ SMS Alert
+                                </button>
+                                <button onclick="copyCustomerDirectLink('${c.id}')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1.5 rounded-lg font-semibold transition">
+                                    🔗 Copy Link
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        window.logPaidWash = function(customerId) {
+            const customer = appState.customers.find(c => c.id === customerId);
+            if (!customer) return;
+
+            const tariffList = appState.settings.tariff || TARIFF_MATRIX;
+            const selectedTariffId = document.getElementById('pos-wash-package')?.value;
+            const chosen = tariffList.find(t => t.id === selectedTariffId) || tariffList[0];
+
+            const today = getTodayIso();
+            const pointsExpiry = addDaysIso(today, POINTS_EXPIRY_DAYS);
+
+            awardPointBatch(customer, chosen.points, today);
+            customer.totalWashes = (customer.totalWashes || 0) + 1;
+            customer.selectedTariffId = chosen.id;
+            customer.vehicleType = chosen.vehicle;
+            customer.packagePurchaseDate = today;
+            customer.packageExpiryDate = addDaysIso(today, PACKAGE_VALIDITY_DAYS);
+
+            customer.history.unshift({
+                date: formatIsoToDisplay(today),
+                service: `${chosen.vehicle} — ${chosen.wash} (₹${chosen.rate})`,
+                pointsChange: `+${formatPts(chosen.points)} pts (Exp: ${formatIsoToDisplay(pointsExpiry)})`,
+                type: 'wash'
+            });
+
+            saveState();
+            renderStaffPos();
+            showToast(`+${formatPts(chosen.points)} pts added to ${customer.name} (valid 45d)!`, '✨');
+        };
+
+        window.redeemWashWithPoints = function(customerId) {
+            const customer = appState.customers.find(c => c.id === customerId);
+            if (!customer) return;
+
+            if (appState.settings.enforceRedemptionRules) {
+                if (appState.settings.shopClosedToday) {
+                    showToast('Shop is marked CLOSED today — reward washes cannot be redeemed or carried forward.', '🚫');
+                    return;
+                }
+                if (!isWithinRewardHours()) {
+                    showToast('Reward washing time is strictly 9:00 AM to 5:00 PM.', '⏰');
+                    return;
+                }
+            }
+
+            const selectEl = document.getElementById(`redeem-select-${customerId}`);
+            const tariffList = appState.settings.tariff || TARIFF_MATRIX;
+            const chosen = tariffList.find(t => t.id === selectEl?.value);
+            if (!chosen) return;
+
+            normalizePointBatches(customer);
+            if (customer.points < chosen.rate) {
+                showToast(`Insufficient active points (${formatPts(customer.points)} / ${chosen.rate} pts needed)`, '⚠️');
+                return;
+            }
+
+            const deducted = deductPointsFIFO(customer, chosen.rate);
+            if (!deducted) return;
+
+            const today = getTodayIso();
+            customer.freeWashesRedeemed = (customer.freeWashesRedeemed || 0) + 1;
+            customer.totalWashes = (customer.totalWashes || 0) + 1;
+            customer.history.unshift({
+                date: formatIsoToDisplay(today),
+                service: `FREE REDEEMED [${customer.plate}]: ${chosen.vehicle} — ${chosen.wash} (₹${chosen.rate})`,
+                pointsChange: `-${chosen.rate} pts`,
+                type: 'redeem'
+            });
+
+            saveState();
+            renderStaffPos();
+            showToast(`Redeemed ${chosen.wash} on plate ${customer.plate} (-${chosen.rate} pts)!`, '🎉');
+        };
+
+        /**
+         * 8. New Customer Registration
+         */
+        window.syncNewCustomerPackageOptions = function() {
+            const vehicle = document.getElementById('new-cust-vehicle')?.value;
+            const pkgSelect = document.getElementById('new-cust-package');
+            const tariffList = appState.settings.tariff || TARIFF_MATRIX;
+            if (!pkgSelect) return;
+
+            const matching = tariffList.filter(t => t.vehicle === vehicle);
+            const listToShow = matching.length > 0 ? matching : tariffList;
+            pkgSelect.innerHTML = listToShow.map(t =>
+                `<option value="${t.id}">${formatTariffLabel(t)}</option>`
+            ).join('');
+        };
+
+        window.openNewCustomerModal = function() {
+            syncNewCustomerPackageOptions();
+            document.getElementById('modal-new-customer').classList.remove('hidden');
+        };
+
+        window.closeNewCustomerModal = function() {
+            document.getElementById('modal-new-customer').classList.add('hidden');
+        };
+
+        window.handleAddCustomer = function(event) {
+            event.preventDefault();
+            const name = document.getElementById('new-cust-name').value.trim();
+            const plate = document.getElementById('new-cust-plate').value.trim().toUpperCase();
+            const vehicleType = document.getElementById('new-cust-vehicle').value;
+            const phone = document.getElementById('new-cust-phone').value.trim();
+            const selectedTariffId = document.getElementById('new-cust-package').value;
+
+            if (!name || !plate || !phone) return;
+
+            const tariffList = appState.settings.tariff || TARIFF_MATRIX;
+            const chosen = tariffList.find(t => t.id === selectedTariffId) || tariffList[0];
+
+            const newId = 'CW-' + (1001 + appState.customers.length + Math.floor(Math.random() * 90));
+            const today = getTodayIso();
+            const validUntil = addDaysIso(today, PACKAGE_VALIDITY_DAYS);
+
+            const newCustomer = {
+                id: newId,
+                name,
+                phone,
+                plate,
+                vehicleType: chosen.vehicle || vehicleType,
+                selectedTariffId: chosen.id,
+                packagePurchaseDate: today,
+                packageExpiryDate: validUntil,
+                points: 0,
+                pointBatches: [],
+                totalWashes: 0,
+                freeWashesRedeemed: 0,
+                history: [
+                    {
+                        date: formatIsoToDisplay(today),
+                        service: `Joined (${chosen.vehicle} — ${chosen.wash})`,
+                        pointsChange: '0 pts',
+                        type: 'package'
+                    }
+                ]
+            };
+
+            appState.customers.unshift(newCustomer);
+            saveState();
+
+            document.getElementById('new-cust-name').value = '';
+            document.getElementById('new-cust-plate').value = '';
+            document.getElementById('new-cust-phone').value = '';
+            closeNewCustomerModal();
+            renderStaffPos();
+            showToast(`Registered ${name} (${plate})!`, '✅');
+        };
+
+        /**
+         * 9. Settings & Data Management
+         */
+        window.saveShopSettings = function() {
+            const shopName = document.getElementById('setting-shop-name').value.trim() || 'AquaShine Car Wash';
+            const staffPin = document.getElementById('setting-staff-pin').value.trim() || '1234';
+            const shopClosedToday = document.getElementById('setting-shop-closed')?.value === 'true';
+            const enforceRedemptionRules = Boolean(document.getElementById('setting-enforce-rules')?.checked);
+
+            appState.settings.shopName = shopName;
+            appState.settings.staffPin = staffPin;
+            appState.settings.shopClosedToday = shopClosedToday;
+            appState.settings.enforceRedemptionRules = enforceRedemptionRules;
+            saveState();
+            refreshAllViews();
+            showToast('Shop settings, status & PIN synced!', '⚙️');
+        };
+
+        window.resetDemoData = function() {
+            localStorage.removeItem(STORAGE_KEY);
+            appState = createDefaultState();
+            saveState();
+            refreshAllViews();
+            showToast('Tariff & demo data restored!', '🔄');
+        };
+
+        function refreshAllViews() {
+            renderCustomerCard();
+            if (isStaffUnlocked) {
+                renderStaffPos();
+            }
+        }
+
+        /**
+         * 10. Expiring Points Reminder Messaging (WhatsApp, SMS & Copy)
+         */
+        window.copyCustomerDirectLink = function(customerId) {
+            const url = `${window.location.origin}${window.location.pathname}?pass=${encodeURIComponent(customerId)}`;
+            copyTextFallback(url);
+        };
+
+        function buildExpiryReminderMessage(customer) {
+            const shopName = appState.settings.shopName || 'AquaShine Car Wash';
+            const batches = getActivePointBatches(customer);
+            const passUrl = `${window.location.origin}${window.location.pathname}?pass=${encodeURIComponent(customer.id)}`;
+
+            if (batches.length > 0) {
+                const nextBatch = batches[0];
+                const daysLeft = getDaysRemaining(nextBatch.expiryDate);
+                const expDateDisplay = formatIsoToDisplay(nextBatch.expiryDate);
+                const whenText = daysLeft <= 0 ? 'TODAY' : `in ${daysLeft} day${daysLeft === 1 ? '' : 's'} (${expDateDisplay})`;
+                return `Hi ${customer.name}! Reminder from ${shopName}: You have ${formatPts(nextBatch.remaining)} loyalty points expiring ${whenText} (Total active balance: ${formatPts(customer.points)} pts, worth ₹${formatPts(customer.points)} for plate ${customer.plate}). Redeem on the same licence plate between 9 AM–5 PM. View pass: ${passUrl}`;
+            }
+
+            return `Hi ${customer.name}! Greetings from ${shopName}. Check your digital car wash loyalty card & points balance for ${customer.plate} here: ${passUrl}`;
+        }
+
+        function sanitizePhoneForMessaging(phoneStr) {
+            const digits = (phoneStr || '').replace(/[^\d+]/g, '');
+            if (!digits) return '';
+            if (/^\d{10}$/.test(digits)) return '91' + digits;
+            return digits.replace(/^\+/, '');
+        }
+
+        window.sendExpiryReminder = function(customerId, channel) {
+            const customer = appState.customers.find(c => c.id === customerId);
+            if (!customer) return;
+
+            const message = buildExpiryReminderMessage(customer);
+            const encodedMsg = encodeURIComponent(message);
+            const cleanPhone = sanitizePhoneForMessaging(customer.phone);
+
+            if (channel === 'whatsapp') {
+                const waUrl = cleanPhone
+                    ? `https://wa.me/${cleanPhone}?text=${encodedMsg}`
+                    : `https://wa.me/?text=${encodedMsg}`;
+                window.open(waUrl, '_blank', 'noopener');
+                showToast(`Opening WhatsApp for ${customer.name}`, '💬');
+            } else if (channel === 'sms') {
+                const rawPhone = (customer.phone || '').replace(/[^\d+]/g, '');
+                const smsUrl = `sms:${rawPhone}?body=${encodedMsg}`;
+                window.location.href = smsUrl;
+                showToast(`Opening SMS app for ${customer.name}`, '✉️');
+            }
+        };
+
+        window.copyExpiryReminderText = function(customerId) {
+            const customer = appState.customers.find(c => c.id === customerId);
+            if (!customer) return;
+            const message = buildExpiryReminderMessage(customer);
+            copyTextFallback(message);
+            showToast(`Reminder message copied for ${customer.name}`, '📋');
+        };
+
+        /**
+         * 11. Modals, Toast & Utilities
+         */
+        let toastTimer = null;
+        window.showToast = function(message, icon = '✅') {
+            const banner = document.getElementById('toast-banner');
+            document.getElementById('toast-message').textContent = message;
+            document.getElementById('toast-icon').textContent = icon;
+            banner.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 3000);
+        };
+
+        window.openInstallModal = function() {
+            document.getElementById('modal-install').classList.remove('hidden');
+        };
+
+        window.closeInstallModal = function() {
+            document.getElementById('modal-install').classList.add('hidden');
+        };
+
+        function copyTextFallback(text) {
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            temp.style.position = 'fixed';
+            temp.style.opacity = '0';
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showToast('Copied to clipboard!', '📋');
+            } catch (e) {
+                showToast('Unable to copy automatically', '⚠️');
+            }
+            document.body.removeChild(temp);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // Check URL parameter (?pass=CW-1001) on load
+        (function initApp() {
+            const params = new URLSearchParams(window.location.search);
+            const passId = params.get('pass');
+            if (passId) {
+                const found = appState.customers.find(c => c.id.toLowerCase() === passId.trim().toLowerCase());
+                if (found) {
+                    activeCustomerId = found.id;
+                }
+            }
+            refreshAllViews();
+            pullFromCloud(true);
+            setInterval(() => pullFromCloud(true), 20000);
+        })();
+    </script>
+</body>
+</html>
